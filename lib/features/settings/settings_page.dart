@@ -132,6 +132,35 @@ class _SettingsState extends ConsumerState<SettingsPage> {
           ),
           const SectionHeading('Данные'),
           Panel(
+            child: ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.system_update_outlined),
+              title: const Text('Обновления'),
+              trailing: const Icon(Icons.open_in_new_rounded, size: 20),
+              onTap: () => run(() => ref.read(bridgeProvider).openReleases()),
+            ),
+          ),
+          const SizedBox(height: 12),
+          Panel(
+            child: ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.directions_walk_rounded),
+              title: const Text('Шагомер'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => run(() async {
+                final status = await ref.read(bridgeProvider).enableSteps();
+                if (context.mounted) {
+                  showMessage(context, switch (status) {
+                    'enabled' => 'Шагомер включается на время прогулки',
+                    'no_sensor' => 'На телефоне нет датчика шагов',
+                    _ => 'Разрешите распознавание физической активности в настройках Android',
+                  });
+                }
+              }),
+            ),
+          ),
+          const SizedBox(height: 12),
+          Panel(
             child: Column(
               children: [
                 ListTile(

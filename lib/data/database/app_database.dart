@@ -20,6 +20,9 @@ class Walks extends Table {
   TextColumn get placeId => text().nullable().references(Places, #id)();
   TextColumn get notes => text().withDefault(const Constant(''))();
   TextColumn get status => text()();
+  IntColumn get steps => integer().nullable()();
+  BoolColumn get stepsPartial => boolean().withDefault(const Constant(false))();
+  TextColumn get trackingToken => text().withDefault(const Constant(''))();
   IntColumn get durationMs => integer().withDefault(const Constant(0))();
   IntColumn get accumulatedMs => integer().withDefault(const Constant(0))();
   IntColumn get anchorMonoMs => integer()();
@@ -127,7 +130,7 @@ class AppDatabase extends _$AppDatabase {
       );
   AppDatabase.forTesting(super.executor);
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
   @override
   MigrationStrategy get migration => MigrationStrategy(
     onCreate: (m) async {
@@ -146,34 +149,42 @@ class AppDatabase extends _$AppDatabase {
       );
     },
     onUpgrade: (m, from, to) async {
-      if (from != 1 || to != 2) {
+      if (from < 1 || from > 2 || to != 3) {
         throw StateError('Нет миграции базы $from → $to. Данные не изменены.');
       }
       await transaction(() async {
-        await m.createTable(places);
-        await m.addColumn(walks, walks.placeId);
-        final rows = await customSelect(
-          "SELECT DISTINCT place_name FROM walks WHERE trim(place_name)<>''",
-        ).get();
-        final ids = <String, String>{};
-        for (final row in rows) {
-          final oldName = row.read<String>('place_name'),
-              name = oldName.trim(),
-              normalized = name.toLowerCase();
-          var id = ids[normalized];
-          if (id == null) {
-            id = const Uuid().v4();
-            ids[normalized] = id;
+        if (from < 2) {
+          await m.createTable(places);
+          await m.addColumn(walks, walks.placeId);
+          final rows = await customSelect(
+            "SELECT DISTINCT place_name FROM walks WHERE trim(place_name)<>''",
+          ).get();
+          final ids = <String, String>{};
+          for (final row in rows) {
+            final oldName = row.read<String>('place_name'),
+                name = oldName.trim(),
+                normalized = name.toLowerCase();
+            var id = ids[normalized];
+            if (id == null) {
+              id = const Uuid().v4();
+              ids[normalized] = id;
+              await customStatement(
+                'INSERT INTO places(id,name,normalized_name) VALUES(?,?,?)',
+                [id, name, normalized],
+              );
+            }
             await customStatement(
-              'INSERT INTO places(id,name,normalized_name) VALUES(?,?,?)',
-              [id, name, normalized],
+              'UPDATE walks SET place_id=? WHERE place_name=?',
+              [id, oldName],
             );
           }
-          await customStatement(
-            'UPDATE walks SET place_id=? WHERE place_name=?',
-            [id, oldName],
-          );
         }
+        await m.addColumn(walks, walks.steps);
+        await m.addColumn(walks, walks.stepsPartial);
+        await m.addColumn(walks, walks.trackingToken);
+        await customStatement(
+          "UPDATE walks SET tracking_token=id WHERE status='active'",
+        );
       });
     },
   );

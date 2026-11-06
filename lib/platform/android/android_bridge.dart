@@ -13,6 +13,11 @@ class AndroidBridge implements ClockSource {
       (await channel.invokeMethod<Map>('clock'))!,
     );
     return ClockReading(
+      stepWalkId: values['stepWalkId'] as String?,
+      stepToken: values['stepToken'] as String?,
+      steps: values['steps'] as int?,
+      stepsPartial: values['stepsPartial'] == true,
+      stepStatus: values['stepStatus'] as String? ?? 'unknown',
       wallMs: values['wallMs'] as int,
       monoMs: values['monoMs'] as int,
       bootCount: values['bootCount'] as int,
@@ -21,8 +26,12 @@ class AndroidBridge implements ClockSource {
     );
   }
 
+  Future<String> enableSteps() async =>
+      (await channel.invokeMethod<String>('enableSteps')) ?? 'unavailable';
   Future<void> refreshWidget() async =>
       channel.invokeMethod<void>('refreshWidget');
+  Future<void> openReleases() async =>
+      channel.invokeMethod<void>('openReleases');
   Future<bool> pinWidget() async =>
       (await channel.invokeMethod<bool>('pinWidget')) ?? false;
   Future<String?> pendingAction() async =>

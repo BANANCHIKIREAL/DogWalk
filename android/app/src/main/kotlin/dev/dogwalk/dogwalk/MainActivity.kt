@@ -1,5 +1,10 @@
 package dev.dogwalk.dogwalk
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.hardware.Sensor
+import android.hardware.SensorManager
+import android.os.Build
 import android.app.Activity
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
@@ -17,6 +22,7 @@ class MainActivity:FlutterActivity() {
     private var pendingAction:String?=null
     private var fileResult:MethodChannel.Result?=null
     private var exportText:String?=null
+    private var permissionResult:MethodChannel.Result?=null
     override fun configureFlutterEngine(engine:FlutterEngine) {
         super.configureFlutterEngine(engine)
         pendingAction=intent?.getStringExtra("dogwalk_action")
@@ -31,10 +37,24 @@ class MainActivity:FlutterActivity() {
                     }
                     "clock" -> {
                         val wall=System.currentTimeMillis();val tz=TimeZone.getDefault()
-                        result.success(mapOf("wallMs" to wall,"monoMs" to SystemClock.elapsedRealtime(),"bootCount" to Settings.Global.getInt(contentResolver,Settings.Global.BOOT_COUNT,-1),"timezoneId" to tz.id,"offsetMinutes" to tz.getOffset(wall)/60000))
+                        val snapshot=contentResolver.call(Uri.parse("content://$packageName.widget"),"steps",null,null)
+                        result.success(mapOf("stepWalkId" to snapshot?.getString("stepWalkId"),"stepToken" to snapshot?.getString("stepToken"),"steps" to if(snapshot?.containsKey("steps")==true)snapshot.getLong("steps") else null,"stepsPartial" to snapshot?.getBoolean("stepsPartial"),"stepStatus" to snapshot?.getString("stepStatus"),"wallMs" to wall,"monoMs" to SystemClock.elapsedRealtime(),"bootCount" to Settings.Global.getInt(contentResolver,Settings.Global.BOOT_COUNT,-1),"timezoneId" to tz.id,"offsetMinutes" to tz.getOffset(wall)/60000))
+                    }
+                    "enableSteps" -> {
+                        check(permissionResult==null) {"Запрос разрешения уже открыт"}
+                        val sensor=getSystemService(SensorManager::class.java).getDefaultSensor(Sensor.TYPE_STEP_COUNTER)
+                        val permissions=mutableListOf<String>()
+                        if(sensor!=null && Build.VERSION.SDK_INT>=29 && checkSelfPermission(Manifest.permission.ACTIVITY_RECOGNITION)!=PackageManager.PERMISSION_GRANTED) permissions.add(Manifest.permission.ACTIVITY_RECOGNITION)
+                        if(Build.VERSION.SDK_INT>=33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED) permissions.add(Manifest.permission.POST_NOTIFICATIONS)
+                        if(permissions.isEmpty()) result.success(stepStatus())
+                        else { permissionResult=result;requestPermissions(permissions.toTypedArray(),703) }
                     }
                     "refreshWidget" -> {
-                        contentResolver.call(Uri.parse("content://$packageName.widget"),"update",null,null)
+                        val status=contentResolver.call(Uri.parse("content://$packageName.widget"),"update",null,null)
+                        if(status?.getBoolean("trackingStarted")==false) result.error("TRACKING","Android не разрешил фоновое сопровождение прогулки",null) else result.success(null)
+                    }
+                    "openReleases" -> {
+                        startActivity(Intent(Intent.ACTION_VIEW,Uri.parse("https://github.com/BANANCHIKIREAL/DogWalk/releases")))
                         result.success(null)
                     }
                     "pendingAction" -> {result.success(pendingAction);pendingAction=null}
@@ -60,6 +80,17 @@ class MainActivity:FlutterActivity() {
                     else -> result.notImplemented()
                 }
             } catch(e:Exception) {result.error("PLATFORM",e.message,null)}
+        }
+    }
+    private fun stepStatus():String {
+        if(getSystemService(SensorManager::class.java).getDefaultSensor(Sensor.TYPE_STEP_COUNTER)==null)return "no_sensor"
+        if(Build.VERSION.SDK_INT>=29 && checkSelfPermission(Manifest.permission.ACTIVITY_RECOGNITION)!=PackageManager.PERMISSION_GRANTED)return "permission"
+        return "enabled"
+    }
+    override fun onRequestPermissionsResult(requestCode:Int,permissions:Array<out String>,grantResults:IntArray) {
+        super.onRequestPermissionsResult(requestCode,permissions,grantResults)
+        if(requestCode==703) { permissionResult?.success(stepStatus());permissionResult=null
+            contentResolver.call(Uri.parse("content://$packageName.widget"),"update",null,null)
         }
     }
     override fun onNewIntent(intent:Intent) {

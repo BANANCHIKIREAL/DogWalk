@@ -294,6 +294,31 @@ class _StatisticsState extends ConsumerState<StatisticsPage> {
                       ],
                     ),
                   ),
+                  if (stats.walks.any((w) => w.steps != null)) ...[
+                    const SectionHeading('Шаги'),
+                    Panel(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Metric(
+                            'За выбранный период',
+                            NumberFormat.decimalPattern('ru').format(
+                              stats.walks.fold<int>(
+                                0,
+                                (sum, w) => sum + (w.steps ?? 0),
+                              ),
+                            ),
+                            icon: Icons.directions_walk_rounded,
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            'С данными: ${stats.walks.where((w) => w.steps != null).length} из ${stats.count} прогулок${stats.walks.any((w) => w.stepsPartial) ? ' · есть неполные показания' : ''}',
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                   PlacesStatisticsPanel(walks: stats.walks),
                   if (stats.byDay.isNotEmpty) ...[
                     const SectionHeading('По дням'),

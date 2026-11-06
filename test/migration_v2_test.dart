@@ -18,7 +18,7 @@ PRAGMA user_version=1;
 ''';
 void main() {
   test(
-    'v1 → v2 preserves history, outbox/settings and adds linked places',
+    'v1 → v3 preserves history, outbox/settings and adds linked places',
     () async {
       final db = AppDatabase.forTesting(
         NativeDatabase.memory(
@@ -72,7 +72,7 @@ void main() {
               .data
               .values
               .single,
-          2,
+          3,
         );
       } finally {
         await db.close();

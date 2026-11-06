@@ -66,6 +66,11 @@ class _AppState extends ConsumerState<DogWalkApp> with WidgetsBindingObserver {
     );
     ref.read(bridgeProvider).listenActions(handle);
     WidgetsBinding.instance.addPostFrameCallback((_) async {
+      try {
+        await ref.read(bridgeProvider).refreshWidget();
+      } catch (e) {
+        debugPrint('DogWalk widget refresh failed: $e');
+      }
       final action = await ref.read(bridgeProvider).pendingAction();
       if (action != null && mounted) handle(action);
     });
@@ -79,6 +84,8 @@ class _AppState extends ConsumerState<DogWalkApp> with WidgetsBindingObserver {
     try {
       if (action == 'start') {
         await beginWalk(context, ref);
+      } else if (action == 'resume') {
+        await resumeWalk(context, ref);
       } else if (action == 'finish') {
         await finishWalk(context, ref);
       } else {

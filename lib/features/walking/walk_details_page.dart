@@ -58,6 +58,16 @@ class WalkDetailsPage extends ConsumerWidget {
                     ),
                     const SizedBox(height: 4),
                     const Text('Время вместе'),
+                    if (walk.steps != null) ...[
+                      const SizedBox(height: 20),
+                      Metric(
+                        walk.stepsPartial
+                            ? 'Шаги · частично'
+                            : 'Шаги за прогулку',
+                        NumberFormat.decimalPattern('ru').format(walk.steps),
+                        icon: Icons.directions_walk_rounded,
+                      ),
+                    ],
                   ],
                 ),
               ),

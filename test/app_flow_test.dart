@@ -78,9 +78,28 @@ void main() {
       clock.wall += 65000;
       clock.mono += 65000;
       await tester.ensureVisible(find.text('Завершить прогулку'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Завершить прогулку'));
       await tester.pumpAndSettle();
       expect(find.text('Сохранить прогулку'), findsWidgets);
+      clock.wall += 600000;
+      clock.mono += 600000;
+      await tester.scrollUntilVisible(
+        find.text('Продолжить прогулку'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Продолжить прогулку'));
+      await tester.pumpAndSettle();
+      expect(find.text('Сейчас гуляем'), findsOneWidget);
+      expect((await repo.active())!.accumulatedMs, 65000);
+      clock.wall += 15000;
+      clock.mono += 15000;
+      await tester.ensureVisible(find.text('Завершить прогулку'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Завершить прогулку'));
+      await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextFormField).first, 'Парк у озера');
       final noteField = find.widgetWithText(TextFormField, 'Комментарий');
       await tester.scrollUntilVisible(
@@ -101,7 +120,7 @@ void main() {
       expect(find.text('Парк у озера'), findsOneWidget);
       final walks = await repo.allWalks();
       expect(walks.length, 1);
-      expect(walks.single.durationMs, 65000);
+      expect(walks.single.durationMs, 80000);
       expect(walks.single.isCompleted, isTrue);
       await tester.tap(find.byType(BackButton));
       await tester.pumpAndSettle();

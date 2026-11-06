@@ -33,6 +33,23 @@ Future<void> beginWalk(BuildContext context, WidgetRef ref) async {
   }
 }
 
+Future<void> resumeWalk(
+  BuildContext context,
+  WidgetRef ref, {
+  String? id,
+}) async {
+  try {
+    final repo = ref.read(repositoryProvider);
+    final draft =
+        id ??
+        (await repo.allWalks()).where((w) => w.finishDraft).firstOrNull?.id;
+    if (draft != null) await repo.resume(draft);
+    if (context.mounted) context.go('/');
+  } catch (e) {
+    if (context.mounted) showMessage(context, readableError(e));
+  }
+}
+
 Future<void> finishWalk(BuildContext context, WidgetRef ref) async {
   try {
     final repository = ref.read(repositoryProvider);
@@ -98,6 +115,7 @@ class _StartSheetState extends ConsumerState<_StartSheet> {
     if (!form.currentState!.validate() || busy) return;
     setState(() => busy = true);
     try {
+      await ref.read(bridgeProvider).enableSteps();
       await ref
           .read(repositoryProvider)
           .start(place.text, type, placeId: selectedPlaceId);

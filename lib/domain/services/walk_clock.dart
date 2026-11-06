@@ -7,9 +7,18 @@ class ClockReading {
     required this.bootCount,
     required this.timezoneId,
     required this.offsetMinutes,
+    this.stepWalkId,
+    this.stepToken,
+    this.steps,
+    this.stepsPartial = false,
+    this.stepStatus = 'unknown',
   });
   final int wallMs, monoMs, bootCount, offsetMinutes;
   final String timezoneId;
+  final String? stepWalkId, stepToken;
+  final int? steps;
+  final bool stepsPartial;
+  final String stepStatus;
   DateTime get civil => DateTime.fromMillisecondsSinceEpoch(
     wallMs + offsetMinutes * 60000,
     isUtc: true,
@@ -54,3 +63,19 @@ TimerReading measureWalk(WalkEntry walk, ClockReading now) {
     'needs_review',
   );
 }
+
+int? measuredSteps(WalkEntry walk, ClockReading now) {
+  if (now.stepWalkId == walk.id &&
+      now.stepToken == walk.trackingToken &&
+      now.steps != null) {
+    final sensor = now.steps!;
+    return sensor > (walk.steps ?? 0) ? sensor : (walk.steps ?? 0);
+  }
+  return walk.steps;
+}
+
+bool measuredStepsPartial(WalkEntry walk, ClockReading now) =>
+    walk.stepsPartial ||
+    (now.stepWalkId == walk.id &&
+        now.stepToken == walk.trackingToken &&
+        now.stepsPartial);

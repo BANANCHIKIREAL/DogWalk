@@ -71,14 +71,16 @@ class HomePage extends ConsumerWidget {
                     ),
                   ],
                 ),
-                const SizedBox(height: 27),
+                SizedBox(height: active == null ? 27 : 14),
                 Text(
                   now.hour < 12
                       ? 'Доброе утро'
                       : now.hour < 18
                       ? 'Добрый день'
                       : 'Добрый вечер',
-                  style: Theme.of(context).textTheme.headlineLarge,
+                  style: active == null
+                      ? Theme.of(context).textTheme.headlineLarge
+                      : Theme.of(context).textTheme.headlineSmall,
                 ),
                 const SizedBox(height: 6),
                 Text(
@@ -87,7 +89,7 @@ class HomePage extends ConsumerWidget {
                     color: Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
                 ),
-                const SizedBox(height: 25),
+                SizedBox(height: active == null ? 25 : 16),
                 if (active != null)
                   _ActiveCard(active)
                 else if (draft != null)
@@ -96,7 +98,7 @@ class HomePage extends ConsumerWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Прогулка завершена',
+                          'Прогулка на паузе',
                           style: Theme.of(context).textTheme.titleLarge,
                         ),
                         const SizedBox(height: 10),
@@ -106,7 +108,7 @@ class HomePage extends ConsumerWidget {
                         ),
                         const SizedBox(height: 6),
                         Text(
-                          'Сохраните место и впечатления о прогулке.',
+                          'Можно продолжить или сохранить результат.',
                           style: Theme.of(context).textTheme.bodyMedium,
                         ),
                         const SizedBox(height: 20),
@@ -114,8 +116,15 @@ class HomePage extends ConsumerWidget {
                           width: double.infinity,
                           child: FilledButton(
                             onPressed: () =>
+                                resumeWalk(context, ref, id: draft.id),
+                            child: const Text('Продолжить прогулку'),
+                          ),
+                        ),
+                        Center(
+                          child: TextButton(
+                            onPressed: () =>
                                 context.push('/walk/${draft.id}/edit'),
-                            child: const Text('Продолжить сохранение'),
+                            child: const Text('Сохранить результат'),
                           ),
                         ),
                       ],
@@ -126,10 +135,11 @@ class HomePage extends ConsumerWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Icon(
-                          Icons.wb_sunny_outlined,
-                          size: 30,
-                          color: Theme.of(context).colorScheme.primary,
+                        PlaceIcon(
+                          iconKey: 'paw',
+                          size: 36,
+                          colorArgb: Theme.of(context).colorScheme.primary
+                              .toARGB32(),
                         ),
                         const SizedBox(height: 20),
                         Text(
@@ -283,6 +293,14 @@ class _ActiveCard extends ConsumerWidget {
               ),
             ],
           ),
+          if (ref.read(repositoryProvider).platformWarning != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 10),
+              child: Text(
+                ref.read(repositoryProvider).platformWarning!,
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ),
           const SizedBox(height: 22),
           FittedBox(
             fit: BoxFit.scaleDown,
@@ -314,6 +332,8 @@ class _ActiveCard extends ConsumerWidget {
               ),
             ),
           const SizedBox(height: 24),
+          _StepsTile(walk: walk, reading: reading),
+          const SizedBox(height: 20),
           if (timer != null) ...[
             WalkProgress(
               elapsedMs: timer.elapsedMs,
@@ -331,6 +351,97 @@ class _ActiveCard extends ConsumerWidget {
               ),
             ),
           ),
+        ],
+      ),
+    );
+  }
+}
+
+class _StepsTile extends ConsumerWidget {
+  const _StepsTile({required this.walk, required this.reading});
+  final WalkEntry walk;
+  final ClockReading? reading;
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final steps = reading == null ? walk.steps : measuredSteps(walk, reading!);
+    final partial = reading == null
+        ? walk.stepsPartial
+        : measuredStepsPartial(walk, reading!);
+    final status = reading?.stepStatus ?? 'unknown';
+    final color = Theme.of(context).colorScheme.primary;
+    return AnimatedContainer(
+      duration: Duration(
+        milliseconds: MediaQuery.disableAnimationsOf(context) ? 0 : 350,
+      ),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: .08),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Row(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: color.withValues(alpha: .12),
+              borderRadius: BorderRadius.circular(15),
+            ),
+            child: MotionIcon(
+              icon: Icons.directions_walk_rounded,
+              identity: steps,
+              color: color,
+            ),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                AnimatedSwitcher(
+                  duration: Duration(
+                    milliseconds: MediaQuery.disableAnimationsOf(context)
+                        ? 0
+                        : 250,
+                  ),
+                  child: Text(
+                    steps == null
+                        ? '—'
+                        : NumberFormat.decimalPattern('ru').format(steps),
+                    key: ValueKey(steps),
+                    style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                ),
+                Text(
+                  partial ? 'Шаги · частично' : 'Шаги за прогулку',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+                if (status == 'no_sensor')
+                  const Text(
+                    'Нет датчика шагов',
+                    style: TextStyle(fontSize: 11),
+                  ),
+              ],
+            ),
+          ),
+          if (status != 'enabled' && status != 'no_sensor')
+            TextButton(
+              onPressed: () async {
+                try {
+                  final result = await ref.read(bridgeProvider).enableSteps();
+                  if (context.mounted && result != 'enabled') {
+                    showMessage(
+                      context,
+                      result == 'no_sensor' ? 'На телефоне нет датчика шагов' : 'Разрешите распознавание физической активности в настройках Android',
+                    );
+                  }
+                } catch (e) {
+                  if (context.mounted) showMessage(context, readableError(e));
+                }
+              },
+              child: const Text('Включить'),
+            ),
         ],
       ),
     );

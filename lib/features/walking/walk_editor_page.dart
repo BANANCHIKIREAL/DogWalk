@@ -202,7 +202,7 @@ class _WalkEditorState extends ConsumerState<WalkEditorPage> {
     }
   }
 
-  Future<void> save() async {
+  Future<void> save({bool resuming = false}) async {
     if (busy || !form.currentState!.validate()) return;
     if ((timesChanged && end.isBefore(start)) || durationMs < 0) {
       showMessage(
@@ -240,8 +240,13 @@ class _WalkEditorState extends ConsumerState<WalkEditorPage> {
             ? 'manual'
             : old?.timeQuality ?? 'manual',
       );
-      final id = await ref.read(repositoryProvider).save(edit, id: old?.id);
-      if (mounted) context.go('/walk/$id');
+      if (resuming && old != null) {
+        await ref.read(repositoryProvider).resume(old.id, edit: edit);
+        if (mounted) context.go('/');
+      } else {
+        final id = await ref.read(repositoryProvider).save(edit, id: old?.id);
+        if (mounted) context.go('/walk/$id');
+      }
     } catch (e) {
       if (mounted) {
         setState(() => busy = false);
@@ -388,6 +393,14 @@ class _WalkEditorState extends ConsumerState<WalkEditorPage> {
                     ),
                   ),
                   const SizedBox(height: 26),
+                  if (original?.finishDraft ?? false) ...[
+                    OutlinedButton.icon(
+                      onPressed: busy ? null : () => save(resuming: true),
+                      icon: const Icon(Icons.play_arrow_rounded),
+                      label: const Text('Продолжить прогулку'),
+                    ),
+                    const SizedBox(height: 12),
+                  ],
                   FilledButton.icon(
                     onPressed: busy ? null : save,
                     icon: busy
@@ -403,7 +416,7 @@ class _WalkEditorState extends ConsumerState<WalkEditorPage> {
                     Padding(
                       padding: const EdgeInsets.only(top: 12),
                       child: Text(
-                        'Прогулка уже остановлена и сохранена как черновик. Можно вернуться к этой форме позже.',
+                        'На паузе. Время остановки не войдёт в прогулку.',
                         style: Theme.of(context).textTheme.bodySmall,
                         textAlign: TextAlign.center,
                       ),

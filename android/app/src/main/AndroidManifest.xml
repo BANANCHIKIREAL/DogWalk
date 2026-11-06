@@ -1,9 +1,17 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-feature android:name="android.hardware.sensor.stepcounter" android:required="false" />
     <application
         android:label="DogWalk"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
+        <service android:name=".WalkTrackingService" android:exported="false" android:process=":widget_reader" android:foregroundServiceType="specialUse">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="User-started offline walk stopwatch, home-screen widget progress, and optional step-counter observations until the walk is stopped." />
+        </service>
         <provider android:name=".WidgetReaderProvider" android:authorities="${applicationId}.widget" android:exported="false" android:process=":widget_reader" />
         <receiver android:name=".DogWalkWidget" android:exported="false" android:process=":widget_reader">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>

@@ -230,8 +230,7 @@ class WalkRepository {
       await onCommitted?.call();
       platformWarning = null;
     } catch (_) {
-      platformWarning =
-          'Не удалось обновить виджет. Данные прогулки сохранены.';
+      platformWarning = 'Android не включил фоновое сопровождение. Откройте DogWalk; данные прогулки сохранены.';
     }
   }
 
@@ -288,6 +287,7 @@ class WalkRepository {
         'place_name': selected.name,
         'place_id': selected.id,
         'notes': '',
+        'tracking_token': _uuid.v4(),
         'status': 'active',
         'duration_ms': 0,
         'accumulated_ms': 0,
@@ -316,6 +316,8 @@ class WalkRepository {
       if (walk == null) return;
       final value = measureWalk(walk, now);
       await _update(walk.id, {
+        'steps': measuredSteps(walk, now),
+        'steps_partial': measuredStepsPartial(walk, now) ? 1 : 0,
         'accumulated_ms': value.elapsedMs,
         'anchor_mono_ms': now.monoMs,
         'checkpoint_wall_ms': now.wallMs,
@@ -341,6 +343,8 @@ class WalkRepository {
         'ended_at_utc_ms': now.wallMs,
         'end_offset_minutes': now.offsetMinutes,
         'duration_ms': value.elapsedMs,
+        'steps': measuredSteps(walk, now),
+        'steps_partial': measuredStepsPartial(walk, now) ? 1 : 0,
         'accumulated_ms': value.elapsedMs,
         'anchor_mono_ms': now.monoMs,
         'checkpoint_wall_ms': now.wallMs,
@@ -348,6 +352,56 @@ class WalkRepository {
         'time_quality': value.quality,
         'updated_at_ms': now.wallMs,
         'version': walk.version + 1,
+      });
+    });
+    await _changed();
+    return (await find(id))!;
+  }
+
+  Future<WalkEntry> resume(String id, {WalkEdit? edit}) async {
+    final now = await clock.read();
+    await db.transaction(() async {
+      if (await active() != null) throw StateError('Прогулка уже идёт');
+      final old = await find(id);
+      if (old == null || !old.finishDraft || old.deletedAtMs != null) {
+        throw StateError(
+          'Продолжить можно остановленную несохранённую прогулку',
+        );
+      }
+      final values = <String, Object?>{};
+      if (edit != null) {
+        if (edit.placeName.trim().isEmpty ||
+            edit.durationMs < 0 ||
+            !{'morning', 'evening', 'other'}.contains(edit.walkType)) {
+          throw ArgumentError('Проверьте место и длительность');
+        }
+        final place = await _resolvePlace(edit.placeName, id: edit.placeId);
+        values.addAll({
+          'place_name': place.name,
+          'place_id': place.id,
+          'notes': edit.notes.trim(),
+          'walk_type': edit.walkType,
+          'started_at_utc_ms': edit.startedAtUtcMs,
+          'local_start_date': edit.localStartDate,
+          'timezone_id': edit.timezoneId,
+          'start_offset_minutes': edit.startOffsetMinutes,
+          'time_quality': edit.timeQuality,
+        });
+      }
+      await _update(id, {
+        ...values,
+        'status': 'active',
+        'finish_draft': 0,
+        'ended_at_utc_ms': null,
+        'duration_ms': edit?.durationMs ?? old.durationMs,
+        'accumulated_ms': edit?.durationMs ?? old.durationMs,
+        'anchor_mono_ms': now.monoMs,
+        'checkpoint_wall_ms': now.wallMs,
+        'boot_count': now.bootCount,
+        'tracking_token': _uuid.v4(),
+        'updated_at_ms': now.wallMs,
+        'version': old.version + 1,
+        'sync_status': 'local_session',
       });
     });
     await _changed();
@@ -451,7 +505,7 @@ class WalkRepository {
         '"${(v ?? '').toString().replaceAll('"', '""')}"';
     final rows = (await allWalks()).where((w) => w.isCompleted);
     final buffer = StringBuffer(
-      '\uFEFFid,local_date,start_utc,end_utc,duration_seconds,type,place,notes\r\n',
+      '\uFEFFid,local_date,start_utc,end_utc,duration_seconds,type,place,notes,steps,steps_partial\r\n',
     );
     buffer.write(
       rows
@@ -471,6 +525,8 @@ class WalkRepository {
               w.walkType,
               w.placeName,
               w.notes,
+              w.steps,
+              w.stepsPartial,
             ].map(escape).join(','),
           )
           .join('\r\n'),
@@ -494,6 +550,7 @@ class WalkRepository {
           !entry.isCompleted ||
           entry.endedAtUtcMs == null ||
           entry.durationMs < 0 ||
+          (entry.steps != null && entry.steps! < 0) ||
           entry.placeName.trim().isEmpty ||
           !RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(entry.localStartDate) ||
           !{'morning', 'evening', 'other'}.contains(entry.walkType)) {

@@ -556,6 +556,42 @@ class $WalksTable extends Walks with TableInfo<$WalksTable, WalkRecord> {
     type: DriftSqlType.string,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _stepsMeta = const VerificationMeta('steps');
+  @override
+  late final GeneratedColumn<int> steps = GeneratedColumn<int>(
+    'steps',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _stepsPartialMeta = const VerificationMeta(
+    'stepsPartial',
+  );
+  @override
+  late final GeneratedColumn<bool> stepsPartial = GeneratedColumn<bool>(
+    'steps_partial',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("steps_partial" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _trackingTokenMeta = const VerificationMeta(
+    'trackingToken',
+  );
+  @override
+  late final GeneratedColumn<String> trackingToken = GeneratedColumn<String>(
+    'tracking_token',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
   static const VerificationMeta _durationMsMeta = const VerificationMeta(
     'durationMs',
   );
@@ -722,6 +758,9 @@ class $WalksTable extends Walks with TableInfo<$WalksTable, WalkRecord> {
     placeId,
     notes,
     status,
+    steps,
+    stepsPartial,
+    trackingToken,
     durationMs,
     accumulatedMs,
     anchorMonoMs,
@@ -855,6 +894,30 @@ class $WalksTable extends Walks with TableInfo<$WalksTable, WalkRecord> {
       );
     } else if (isInserting) {
       context.missing(_statusMeta);
+    }
+    if (data.containsKey('steps')) {
+      context.handle(
+        _stepsMeta,
+        steps.isAcceptableOrUnknown(data['steps']!, _stepsMeta),
+      );
+    }
+    if (data.containsKey('steps_partial')) {
+      context.handle(
+        _stepsPartialMeta,
+        stepsPartial.isAcceptableOrUnknown(
+          data['steps_partial']!,
+          _stepsPartialMeta,
+        ),
+      );
+    }
+    if (data.containsKey('tracking_token')) {
+      context.handle(
+        _trackingTokenMeta,
+        trackingToken.isAcceptableOrUnknown(
+          data['tracking_token']!,
+          _trackingTokenMeta,
+        ),
+      );
     }
     if (data.containsKey('duration_ms')) {
       context.handle(
@@ -1033,6 +1096,18 @@ class $WalksTable extends Walks with TableInfo<$WalksTable, WalkRecord> {
         DriftSqlType.string,
         data['${effectivePrefix}status'],
       )!,
+      steps: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}steps'],
+      ),
+      stepsPartial: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}steps_partial'],
+      )!,
+      trackingToken: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}tracking_token'],
+      )!,
       durationMs: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}duration_ms'],
@@ -1108,6 +1183,9 @@ class WalkRecord extends DataClass implements Insertable<WalkRecord> {
   final String? placeId;
   final String notes;
   final String status;
+  final int? steps;
+  final bool stepsPartial;
+  final String trackingToken;
   final int durationMs;
   final int accumulatedMs;
   final int anchorMonoMs;
@@ -1135,6 +1213,9 @@ class WalkRecord extends DataClass implements Insertable<WalkRecord> {
     this.placeId,
     required this.notes,
     required this.status,
+    this.steps,
+    required this.stepsPartial,
+    required this.trackingToken,
     required this.durationMs,
     required this.accumulatedMs,
     required this.anchorMonoMs,
@@ -1171,6 +1252,11 @@ class WalkRecord extends DataClass implements Insertable<WalkRecord> {
     }
     map['notes'] = Variable<String>(notes);
     map['status'] = Variable<String>(status);
+    if (!nullToAbsent || steps != null) {
+      map['steps'] = Variable<int>(steps);
+    }
+    map['steps_partial'] = Variable<bool>(stepsPartial);
+    map['tracking_token'] = Variable<String>(trackingToken);
     map['duration_ms'] = Variable<int>(durationMs);
     map['accumulated_ms'] = Variable<int>(accumulatedMs);
     map['anchor_mono_ms'] = Variable<int>(anchorMonoMs);
@@ -1210,6 +1296,11 @@ class WalkRecord extends DataClass implements Insertable<WalkRecord> {
           : Value(placeId),
       notes: Value(notes),
       status: Value(status),
+      steps: steps == null && nullToAbsent
+          ? const Value.absent()
+          : Value(steps),
+      stepsPartial: Value(stepsPartial),
+      trackingToken: Value(trackingToken),
       durationMs: Value(durationMs),
       accumulatedMs: Value(accumulatedMs),
       anchorMonoMs: Value(anchorMonoMs),
@@ -1247,6 +1338,9 @@ class WalkRecord extends DataClass implements Insertable<WalkRecord> {
       placeId: serializer.fromJson<String?>(json['placeId']),
       notes: serializer.fromJson<String>(json['notes']),
       status: serializer.fromJson<String>(json['status']),
+      steps: serializer.fromJson<int?>(json['steps']),
+      stepsPartial: serializer.fromJson<bool>(json['stepsPartial']),
+      trackingToken: serializer.fromJson<String>(json['trackingToken']),
       durationMs: serializer.fromJson<int>(json['durationMs']),
       accumulatedMs: serializer.fromJson<int>(json['accumulatedMs']),
       anchorMonoMs: serializer.fromJson<int>(json['anchorMonoMs']),
@@ -1279,6 +1373,9 @@ class WalkRecord extends DataClass implements Insertable<WalkRecord> {
       'placeId': serializer.toJson<String?>(placeId),
       'notes': serializer.toJson<String>(notes),
       'status': serializer.toJson<String>(status),
+      'steps': serializer.toJson<int?>(steps),
+      'stepsPartial': serializer.toJson<bool>(stepsPartial),
+      'trackingToken': serializer.toJson<String>(trackingToken),
       'durationMs': serializer.toJson<int>(durationMs),
       'accumulatedMs': serializer.toJson<int>(accumulatedMs),
       'anchorMonoMs': serializer.toJson<int>(anchorMonoMs),
@@ -1309,6 +1406,9 @@ class WalkRecord extends DataClass implements Insertable<WalkRecord> {
     Value<String?> placeId = const Value.absent(),
     String? notes,
     String? status,
+    Value<int?> steps = const Value.absent(),
+    bool? stepsPartial,
+    String? trackingToken,
     int? durationMs,
     int? accumulatedMs,
     int? anchorMonoMs,
@@ -1336,6 +1436,9 @@ class WalkRecord extends DataClass implements Insertable<WalkRecord> {
     placeId: placeId.present ? placeId.value : this.placeId,
     notes: notes ?? this.notes,
     status: status ?? this.status,
+    steps: steps.present ? steps.value : this.steps,
+    stepsPartial: stepsPartial ?? this.stepsPartial,
+    trackingToken: trackingToken ?? this.trackingToken,
     durationMs: durationMs ?? this.durationMs,
     accumulatedMs: accumulatedMs ?? this.accumulatedMs,
     anchorMonoMs: anchorMonoMs ?? this.anchorMonoMs,
@@ -1377,6 +1480,13 @@ class WalkRecord extends DataClass implements Insertable<WalkRecord> {
       placeId: data.placeId.present ? data.placeId.value : this.placeId,
       notes: data.notes.present ? data.notes.value : this.notes,
       status: data.status.present ? data.status.value : this.status,
+      steps: data.steps.present ? data.steps.value : this.steps,
+      stepsPartial: data.stepsPartial.present
+          ? data.stepsPartial.value
+          : this.stepsPartial,
+      trackingToken: data.trackingToken.present
+          ? data.trackingToken.value
+          : this.trackingToken,
       durationMs: data.durationMs.present
           ? data.durationMs.value
           : this.durationMs,
@@ -1429,6 +1539,9 @@ class WalkRecord extends DataClass implements Insertable<WalkRecord> {
           ..write('placeId: $placeId, ')
           ..write('notes: $notes, ')
           ..write('status: $status, ')
+          ..write('steps: $steps, ')
+          ..write('stepsPartial: $stepsPartial, ')
+          ..write('trackingToken: $trackingToken, ')
           ..write('durationMs: $durationMs, ')
           ..write('accumulatedMs: $accumulatedMs, ')
           ..write('anchorMonoMs: $anchorMonoMs, ')
@@ -1461,6 +1574,9 @@ class WalkRecord extends DataClass implements Insertable<WalkRecord> {
     placeId,
     notes,
     status,
+    steps,
+    stepsPartial,
+    trackingToken,
     durationMs,
     accumulatedMs,
     anchorMonoMs,
@@ -1492,6 +1608,9 @@ class WalkRecord extends DataClass implements Insertable<WalkRecord> {
           other.placeId == this.placeId &&
           other.notes == this.notes &&
           other.status == this.status &&
+          other.steps == this.steps &&
+          other.stepsPartial == this.stepsPartial &&
+          other.trackingToken == this.trackingToken &&
           other.durationMs == this.durationMs &&
           other.accumulatedMs == this.accumulatedMs &&
           other.anchorMonoMs == this.anchorMonoMs &&
@@ -1521,6 +1640,9 @@ class WalksCompanion extends UpdateCompanion<WalkRecord> {
   final Value<String?> placeId;
   final Value<String> notes;
   final Value<String> status;
+  final Value<int?> steps;
+  final Value<bool> stepsPartial;
+  final Value<String> trackingToken;
   final Value<int> durationMs;
   final Value<int> accumulatedMs;
   final Value<int> anchorMonoMs;
@@ -1549,6 +1671,9 @@ class WalksCompanion extends UpdateCompanion<WalkRecord> {
     this.placeId = const Value.absent(),
     this.notes = const Value.absent(),
     this.status = const Value.absent(),
+    this.steps = const Value.absent(),
+    this.stepsPartial = const Value.absent(),
+    this.trackingToken = const Value.absent(),
     this.durationMs = const Value.absent(),
     this.accumulatedMs = const Value.absent(),
     this.anchorMonoMs = const Value.absent(),
@@ -1578,6 +1703,9 @@ class WalksCompanion extends UpdateCompanion<WalkRecord> {
     this.placeId = const Value.absent(),
     this.notes = const Value.absent(),
     required String status,
+    this.steps = const Value.absent(),
+    this.stepsPartial = const Value.absent(),
+    this.trackingToken = const Value.absent(),
     this.durationMs = const Value.absent(),
     this.accumulatedMs = const Value.absent(),
     required int anchorMonoMs,
@@ -1622,6 +1750,9 @@ class WalksCompanion extends UpdateCompanion<WalkRecord> {
     Expression<String>? placeId,
     Expression<String>? notes,
     Expression<String>? status,
+    Expression<int>? steps,
+    Expression<bool>? stepsPartial,
+    Expression<String>? trackingToken,
     Expression<int>? durationMs,
     Expression<int>? accumulatedMs,
     Expression<int>? anchorMonoMs,
@@ -1652,6 +1783,9 @@ class WalksCompanion extends UpdateCompanion<WalkRecord> {
       if (placeId != null) 'place_id': placeId,
       if (notes != null) 'notes': notes,
       if (status != null) 'status': status,
+      if (steps != null) 'steps': steps,
+      if (stepsPartial != null) 'steps_partial': stepsPartial,
+      if (trackingToken != null) 'tracking_token': trackingToken,
       if (durationMs != null) 'duration_ms': durationMs,
       if (accumulatedMs != null) 'accumulated_ms': accumulatedMs,
       if (anchorMonoMs != null) 'anchor_mono_ms': anchorMonoMs,
@@ -1683,6 +1817,9 @@ class WalksCompanion extends UpdateCompanion<WalkRecord> {
     Value<String?>? placeId,
     Value<String>? notes,
     Value<String>? status,
+    Value<int?>? steps,
+    Value<bool>? stepsPartial,
+    Value<String>? trackingToken,
     Value<int>? durationMs,
     Value<int>? accumulatedMs,
     Value<int>? anchorMonoMs,
@@ -1712,6 +1849,9 @@ class WalksCompanion extends UpdateCompanion<WalkRecord> {
       placeId: placeId ?? this.placeId,
       notes: notes ?? this.notes,
       status: status ?? this.status,
+      steps: steps ?? this.steps,
+      stepsPartial: stepsPartial ?? this.stepsPartial,
+      trackingToken: trackingToken ?? this.trackingToken,
       durationMs: durationMs ?? this.durationMs,
       accumulatedMs: accumulatedMs ?? this.accumulatedMs,
       anchorMonoMs: anchorMonoMs ?? this.anchorMonoMs,
@@ -1770,6 +1910,15 @@ class WalksCompanion extends UpdateCompanion<WalkRecord> {
     }
     if (status.present) {
       map['status'] = Variable<String>(status.value);
+    }
+    if (steps.present) {
+      map['steps'] = Variable<int>(steps.value);
+    }
+    if (stepsPartial.present) {
+      map['steps_partial'] = Variable<bool>(stepsPartial.value);
+    }
+    if (trackingToken.present) {
+      map['tracking_token'] = Variable<String>(trackingToken.value);
     }
     if (durationMs.present) {
       map['duration_ms'] = Variable<int>(durationMs.value);
@@ -1832,6 +1981,9 @@ class WalksCompanion extends UpdateCompanion<WalkRecord> {
           ..write('placeId: $placeId, ')
           ..write('notes: $notes, ')
           ..write('status: $status, ')
+          ..write('steps: $steps, ')
+          ..write('stepsPartial: $stepsPartial, ')
+          ..write('trackingToken: $trackingToken, ')
           ..write('durationMs: $durationMs, ')
           ..write('accumulatedMs: $accumulatedMs, ')
           ..write('anchorMonoMs: $anchorMonoMs, ')
@@ -3742,6 +3894,9 @@ typedef $$WalksTableCreateCompanionBuilder = WalksCompanion Function({
   Value<String?> placeId,
   Value<String> notes,
   required String status,
+  Value<int?> steps,
+  Value<bool> stepsPartial,
+  Value<String> trackingToken,
   Value<int> durationMs,
   Value<int> accumulatedMs,
   required int anchorMonoMs,
@@ -3771,6 +3926,9 @@ typedef $$WalksTableUpdateCompanionBuilder = WalksCompanion Function({
   Value<String?> placeId,
   Value<String> notes,
   Value<String> status,
+  Value<int?> steps,
+  Value<bool> stepsPartial,
+  Value<String> trackingToken,
   Value<int> durationMs,
   Value<int> accumulatedMs,
   Value<int> anchorMonoMs,
@@ -3892,6 +4050,21 @@ class $$WalksTableFilterComposer extends Composer<_$AppDatabase, $WalksTable> {
 
   ColumnFilters<String> get status => $composableBuilder(
     column: $table.status,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get steps => $composableBuilder(
+    column: $table.steps,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get stepsPartial => $composableBuilder(
+    column: $table.stepsPartial,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get trackingToken => $composableBuilder(
+    column: $table.trackingToken,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -4078,6 +4251,21 @@ class $$WalksTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<int> get steps => $composableBuilder(
+    column: $table.steps,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get stepsPartial => $composableBuilder(
+    column: $table.stepsPartial,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get trackingToken => $composableBuilder(
+    column: $table.trackingToken,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<int> get durationMs => $composableBuilder(
     column: $table.durationMs,
     builder: (column) => ColumnOrderings(column),
@@ -4223,6 +4411,19 @@ class $$WalksTableAnnotationComposer
 
   GeneratedColumn<String> get status =>
       $composableBuilder(column: $table.status, builder: (column) => column);
+
+  GeneratedColumn<int> get steps =>
+      $composableBuilder(column: $table.steps, builder: (column) => column);
+
+  GeneratedColumn<bool> get stepsPartial => $composableBuilder(
+    column: $table.stepsPartial,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get trackingToken => $composableBuilder(
+    column: $table.trackingToken,
+    builder: (column) => column,
+  );
 
   GeneratedColumn<int> get durationMs => $composableBuilder(
     column: $table.durationMs,
@@ -4373,6 +4574,9 @@ class $$WalksTableTableManager
                 Value<String?> placeId = const Value.absent(),
                 Value<String> notes = const Value.absent(),
                 Value<String> status = const Value.absent(),
+                Value<int?> steps = const Value.absent(),
+                Value<bool> stepsPartial = const Value.absent(),
+                Value<String> trackingToken = const Value.absent(),
                 Value<int> durationMs = const Value.absent(),
                 Value<int> accumulatedMs = const Value.absent(),
                 Value<int> anchorMonoMs = const Value.absent(),
@@ -4401,6 +4605,9 @@ class $$WalksTableTableManager
                 placeId: placeId,
                 notes: notes,
                 status: status,
+                steps: steps,
+                stepsPartial: stepsPartial,
+                trackingToken: trackingToken,
                 durationMs: durationMs,
                 accumulatedMs: accumulatedMs,
                 anchorMonoMs: anchorMonoMs,
@@ -4431,6 +4638,9 @@ class $$WalksTableTableManager
                 Value<String?> placeId = const Value.absent(),
                 Value<String> notes = const Value.absent(),
                 required String status,
+                Value<int?> steps = const Value.absent(),
+                Value<bool> stepsPartial = const Value.absent(),
+                Value<String> trackingToken = const Value.absent(),
                 Value<int> durationMs = const Value.absent(),
                 Value<int> accumulatedMs = const Value.absent(),
                 required int anchorMonoMs,
@@ -4459,6 +4669,9 @@ class $$WalksTableTableManager
                 placeId: placeId,
                 notes: notes,
                 status: status,
+                steps: steps,
+                stepsPartial: stepsPartial,
+                trackingToken: trackingToken,
                 durationMs: durationMs,
                 accumulatedMs: accumulatedMs,
                 anchorMonoMs: anchorMonoMs,
