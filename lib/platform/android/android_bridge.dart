@@ -1,0 +1,47 @@
+import 'package:flutter/services.dart';
+
+import '../../domain/services/walk_clock.dart';
+
+class AndroidBridge implements ClockSource {
+  static const channel = MethodChannel('dogwalk/platform');
+  Future<Map<String, dynamic>> initialize() async => Map<String, dynamic>.from(
+    (await channel.invokeMethod<Map>('initialize'))!,
+  );
+  @override
+  Future<ClockReading> read() async {
+    final values = Map<String, dynamic>.from(
+      (await channel.invokeMethod<Map>('clock'))!,
+    );
+    return ClockReading(
+      wallMs: values['wallMs'] as int,
+      monoMs: values['monoMs'] as int,
+      bootCount: values['bootCount'] as int,
+      timezoneId: values['timezoneId'] as String,
+      offsetMinutes: values['offsetMinutes'] as int,
+    );
+  }
+
+  Future<void> refreshWidget() async =>
+      channel.invokeMethod<void>('refreshWidget');
+  Future<bool> pinWidget() async =>
+      (await channel.invokeMethod<bool>('pinWidget')) ?? false;
+  Future<String?> pendingAction() async =>
+      channel.invokeMethod<String>('pendingAction');
+  void listenActions(void Function(String) onAction) {
+    channel.setMethodCallHandler((call) async {
+      if (call.method == 'widgetAction' && call.arguments is String) {
+        onAction(call.arguments as String);
+      }
+    });
+  }
+
+  Future<bool> exportFile(String text, String mime, String name) async =>
+      (await channel.invokeMethod<bool>('exportFile', {
+        'text': text,
+        'mime': mime,
+        'name': name,
+      })) ??
+      false;
+  Future<String?> importFile() async =>
+      channel.invokeMethod<String>('importFile');
+}

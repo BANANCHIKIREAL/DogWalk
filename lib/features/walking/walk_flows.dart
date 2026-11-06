@@ -1,0 +1,230 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../app/providers.dart';
+import '../../shared/widgets/components.dart';
+import '../places/place_choices.dart';
+
+Future<void> beginWalk(BuildContext context, WidgetRef ref) async {
+  final repository = ref.read(repositoryProvider);
+  try {
+    final walks = await repository.allWalks();
+    if (!context.mounted) return;
+    for (final walk in walks) {
+      if (walk.isActive) {
+        context.go('/');
+        return;
+      }
+      if (walk.finishDraft) {
+        context.go('/walk/${walk.id}/edit');
+        return;
+      }
+    }
+    final started = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (_) => const _StartSheet(),
+    );
+    if (started == true && context.mounted) context.go('/');
+  } catch (error) {
+    if (context.mounted) showMessage(context, readableError(error));
+  }
+}
+
+Future<void> finishWalk(BuildContext context, WidgetRef ref) async {
+  try {
+    final repository = ref.read(repositoryProvider);
+    final active = await repository.active();
+    final walk = active != null
+        ? await repository.stop()
+        : (await repository.allWalks()).where((w) => w.finishDraft).firstOrNull;
+    if (!context.mounted) return;
+    if (walk == null) {
+      context.go('/');
+      return;
+    }
+    context.go('/walk/${walk.id}/edit');
+  } catch (error) {
+    if (context.mounted) showMessage(context, readableError(error));
+  }
+}
+
+class _StartSheet extends ConsumerStatefulWidget {
+  const _StartSheet();
+  @override
+  ConsumerState<_StartSheet> createState() => _StartSheetState();
+}
+
+class _StartSheetState extends ConsumerState<_StartSheet> {
+  final place = TextEditingController();
+  final form = GlobalKey<FormState>();
+  late String type;
+  bool busy = false;
+  String? selectedPlaceId;
+  @override
+  void initState() {
+    super.initState();
+    type = suggestedType(
+      DateTime.now(),
+      ref.read(settingsProvider).asData?.value ?? {},
+    );
+    loadDefault();
+  }
+
+  Future<void> loadDefault() async {
+    final repository = ref.read(repositoryProvider);
+    final values = await repository.settings(),
+        places = await repository.listPlaces();
+    final selected = places
+        .where((p) => p.id == values['default_place_id'] && !p.archived)
+        .firstOrNull;
+    if (mounted && place.text.isEmpty && selected != null) {
+      setState(() {
+        selectedPlaceId = selected.id;
+        place.text = selected.name;
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    place.dispose();
+    super.dispose();
+  }
+
+  Future<void> start() async {
+    if (!form.currentState!.validate() || busy) return;
+    setState(() => busy = true);
+    try {
+      await ref
+          .read(repositoryProvider)
+          .start(place.text, type, placeId: selectedPlaceId);
+      if (mounted) Navigator.pop(context, true);
+    } catch (error) {
+      if (mounted) {
+        setState(() => busy = false);
+        showMessage(context, readableError(error));
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final recent = (ref.watch(walksProvider).asData?.value ?? [])
+        .map((w) => w.placeName)
+        .where((p) => p.isNotEmpty)
+        .toSet()
+        .take(5)
+        .toList();
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        24,
+        12,
+        24,
+        24 + MediaQuery.viewInsetsOf(context).bottom,
+      ),
+      child: SingleChildScrollView(
+        child: Form(
+          key: form,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Center(
+                child: Container(
+                  width: 36,
+                  height: 4,
+                  margin: const EdgeInsets.only(bottom: 24),
+                  decoration: BoxDecoration(
+                    color: Theme.of(context).dividerColor,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              ),
+              Text(
+                'Куда идём?',
+                style: Theme.of(context).textTheme.headlineMedium,
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'Место можно изменить после прогулки.',
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(height: 22),
+              TextFormField(
+                controller: place,
+                autofocus: false,
+                onChanged: (_) => setState(() => selectedPlaceId = null),
+                textCapitalization: TextCapitalization.sentences,
+                decoration: const InputDecoration(
+                  labelText: 'Место прогулки',
+                  hintText: 'Например, парк у дома',
+                  prefixIcon: Icon(Icons.location_on_outlined),
+                ),
+                validator: (v) => (v ?? '').trim().isEmpty
+                    ? 'Укажите, где будете гулять'
+                    : null,
+                onFieldSubmitted: (_) => start(),
+              ),
+              PlaceChoices(
+                selectedId: selectedPlaceId,
+                onSelected: (p) => setState(() {
+                  selectedPlaceId = p.id;
+                  place.text = p.name;
+                }),
+              ),
+              if (recent.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 10),
+                  child: Wrap(
+                    spacing: 8,
+                    children: recent
+                        .map(
+                          (p) => ActionChip(
+                            label: Text(p),
+                            onPressed: () => setState(() {
+                              selectedPlaceId = null;
+                              place.text = p;
+                            }),
+                          ),
+                        )
+                        .toList(),
+                  ),
+                ),
+              const SizedBox(height: 20),
+              DropdownButtonFormField<String>(
+                initialValue: type,
+                decoration: const InputDecoration(labelText: 'Тип прогулки'),
+                items: const [
+                  DropdownMenuItem(value: 'morning', child: Text('Утренняя')),
+                  DropdownMenuItem(value: 'evening', child: Text('Вечерняя')),
+                  DropdownMenuItem(value: 'other', child: Text('Другая')),
+                ],
+                onChanged: busy ? null : (v) => setState(() => type = v!),
+              ),
+              const SizedBox(height: 24),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton.icon(
+                  onPressed: busy ? null : start,
+                  icon: busy
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.play_arrow_rounded),
+                  label: Text(busy ? 'Начинаем…' : 'Начать прогулку'),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
