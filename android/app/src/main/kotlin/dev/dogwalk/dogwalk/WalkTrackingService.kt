@@ -26,6 +26,8 @@ import android.util.Log
 class WalkTrackingService : Service(), SensorEventListener {
     private val handler = Handler(Looper.getMainLooper())
     private lateinit var sensors: SensorManager
+    private lateinit var routes: RouteRecorder
+    private var locationForeground = false
     private var listening = false
     private var segment = ""
     private var segmentMono = 0L
@@ -37,6 +39,7 @@ class WalkTrackingService : Service(), SensorEventListener {
             if (state.unavailable) { handler.postDelayed(this, 15000); return }
             if (!state.active) { stopSelf(); return }
             attach(state)
+            routes.update(state, locationForeground)
             WidgetRenderer.update(this@WalkTrackingService, state)
             getSystemService(NotificationManager::class.java).notify(41, notification(state))
             handler.postDelayed(this, 15000)
@@ -50,6 +53,7 @@ class WalkTrackingService : Service(), SensorEventListener {
     override fun onCreate() {
         super.onCreate()
         sensors = getSystemService(SensorManager::class.java)
+        routes = RouteRecorder(this)
         if (Build.VERSION.SDK_INT >= 26) getSystemService(NotificationManager::class.java)
             .createNotificationChannel(NotificationChannel("walk", "Активная прогулка", NotificationManager.IMPORTANCE_LOW))
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(screen, IntentFilter(Intent.ACTION_SCREEN_ON), RECEIVER_NOT_EXPORTED)
@@ -58,10 +62,25 @@ class WalkTrackingService : Service(), SensorEventListener {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val state = WidgetRenderer.read(this)
         val notice = notification(state)
-        if (Build.VERSION.SDK_INT >= 34) startForeground(41, notice, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
-        else startForeground(41, notice)
+        val enableLocation = state.active && state.recordRoute && routes.available() &&
+            (locationForeground || intent?.getBooleanExtra("visible", false) == true)
+        locationForeground = try {
+            showForeground(notice, enableLocation)
+            enableLocation
+        } catch (e: SecurityException) {
+            if (!enableLocation) throw e
+            showForeground(notice, false)
+            false
+        }
         handler.removeCallbacks(tick); handler.post(tick)
         return START_STICKY
+    }
+    private fun showForeground(notice: Notification, withLocation: Boolean) {
+        if (Build.VERSION.SDK_INT >= 29) {
+            val base = if (Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else 0
+            val location = if (withLocation) ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION else 0
+            startForeground(41, notice, base or location)
+        } else startForeground(41, notice)
     }
     private fun attach(state: WidgetState) {
         val changed = segment != state.token
@@ -96,6 +115,7 @@ class WalkTrackingService : Service(), SensorEventListener {
     override fun onDestroy() {
         handler.removeCallbacksAndMessages(null)
         sensors.unregisterListener(this)
+        routes.stop()
         unregisterReceiver(screen)
         stopForeground(STOP_FOREGROUND_REMOVE)
         super.onDestroy()
@@ -112,9 +132,9 @@ class WalkTrackingService : Service(), SensorEventListener {
             .addAction(Notification.Action.Builder(null, "Остановить", stop).build()).build()
     }
     companion object {
-        fun sync(context: Context, state: WidgetState): Boolean {
+        fun sync(context: Context, state: WidgetState, visible: Boolean = false): Boolean {
             if (state.unavailable) return false
-            val intent = Intent(context, WalkTrackingService::class.java)
+            val intent = Intent(context, WalkTrackingService::class.java).putExtra("visible", visible)
             if (!state.active) { context.stopService(intent); return true }
             return try {
                 if (Build.VERSION.SDK_INT >= 26) context.startForegroundService(intent) else context.startService(intent)

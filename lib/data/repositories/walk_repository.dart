@@ -4,18 +4,27 @@ import 'package:drift/drift.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../domain/models/walk.dart';
+import '../../domain/models/walk_route.dart';
 import '../../domain/models/place.dart';
 import '../../domain/services/walk_clock.dart';
 import '../../domain/services/walk_achievements.dart';
 import '../../domain/services/walk_statistics.dart';
-import '../database/app_database.dart';
+import '../database/app_database.dart' show AppDatabase;
+import 'route_journal.dart';
 
 class WalkRepository {
-  WalkRepository(this.db, this.clock, {this.onCommitted, this.onAchievement});
+  WalkRepository(
+    this.db,
+    this.clock, {
+    this.onCommitted,
+    this.onAchievement,
+    this.routeJournal,
+  });
   final AppDatabase db;
   final ClockSource clock;
   final Future<void> Function()? onCommitted;
   final Future<bool> Function(WalkAchievement)? onAchievement;
+  final RouteJournal? routeJournal;
   bool _deliveringAchievements = false;
   static const _uuid = Uuid();
   String? platformWarning;
@@ -240,7 +249,10 @@ class WalkRepository {
   }
 
   // Call inside the transaction that saved the walk so a failed save never unlocks a medal.
-  Future<void> _recordAchievements({required bool notify}) async {
+  Future<void> _recordAchievements({
+    required bool notify,
+    String? earnedOn,
+  }) async {
     final values = await settings();
     final locked = WalkAchievement.catalog
         .where((goal) => !values.containsKey(goal.settingKey))
@@ -255,6 +267,12 @@ class WalkRepository {
           'INSERT INTO app_settings(key,value) VALUES(?,?)',
           [goal.settingKey, notify ? 'pending' : 'earned'],
         );
+        if (earnedOn != null) {
+          await db.customStatement(
+            'INSERT INTO app_settings(key,value) VALUES(?,?)',
+            ['achievement_date.${goal.id}', earnedOn],
+          );
+        }
       }
     }
   }
@@ -307,7 +325,32 @@ class WalkRepository {
     );
   }
 
-  Future<WalkEntry> start(String place, String type, {String? placeId}) async {
+  Future<WalkRoute?> route(String walkId) async {
+    final row = await db
+        .customSelect(
+          'SELECT points_json FROM walk_routes WHERE walk_id=?',
+          variables: [Variable.withString(walkId)],
+        )
+        .getSingleOrNull();
+    return row == null
+        ? null
+        : WalkRoute.parse(jsonDecode(row.read<String>('points_json')));
+  }
+
+  Future<void> _storeRoute(String walkId, WalkRoute route) async {
+    if (route.points.isEmpty) return;
+    await db.customStatement(
+      'INSERT INTO walk_routes(walk_id,points_json) VALUES(?,?)',
+      [walkId, jsonEncode(route.toJson())],
+    );
+  }
+
+  Future<WalkEntry> start(
+    String place,
+    String type, {
+    String? placeId,
+    bool recordRoute = false,
+  }) async {
     if (place.trim().isEmpty) throw ArgumentError('Укажите место прогулки');
     final now = await clock.read();
     final id = _uuid.v4();
@@ -336,6 +379,7 @@ class WalkRepository {
         'place_id': selected.id,
         'notes': '',
         'tracking_token': _uuid.v4(),
+        'record_route': recordRoute ? 1 : 0,
         'status': 'active',
         'duration_ms': 0,
         'accumulated_ms': 0,
@@ -468,6 +512,7 @@ class WalkRepository {
     }
     final now = await clock.read();
     final key = id ?? _uuid.v4();
+    var copiedRoute = false;
     await db.transaction(() async {
       final old = id == null ? null : await find(id);
       if (id != null && old == null) throw StateError('Прогулка не найдена');
@@ -509,10 +554,15 @@ class WalkRepository {
         });
       } else {
         await _update(key, values);
+        if (old.finishDraft && old.recordRoute && routeJournal != null) {
+          await _storeRoute(key, await routeJournal!.read(key));
+          copiedRoute = true;
+        }
       }
       await _queue(key, 'upsert', now.wallMs);
-      await _recordAchievements(notify: true);
+      await _recordAchievements(notify: true, earnedOn: now.localDate);
     });
+    if (copiedRoute) await routeJournal?.clear(key);
     await _changed();
     await deliverAchievements();
     return key;
@@ -520,6 +570,7 @@ class WalkRepository {
 
   Future<void> delete(String id) async {
     final now = await clock.read();
+    var clearRoute = false;
     await db.transaction(() async {
       final walk = await find(id);
       if (walk == null || walk.deletedAtMs != null) return;
@@ -531,7 +582,10 @@ class WalkRepository {
         'sync_status': 'pending',
       });
       await _queue(id, 'delete', now.wallMs);
+      await db.customStatement('DELETE FROM walk_routes WHERE walk_id=?', [id]);
+      clearRoute = walk.recordRoute;
     });
+    if (clearRoute) await routeJournal?.clear(id);
     await _changed();
   }
 
@@ -540,13 +594,26 @@ class WalkRepository {
         .where((w) => w.isCompleted)
         .map((w) => w.toSql())
         .toList();
+    final routes = await db
+        .customSelect('SELECT walk_id, points_json FROM walk_routes')
+        .get();
     final values = (await settings())
       ..remove('device_id')
-      ..removeWhere((key, _) => key.startsWith('achievement.'));
+      ..removeWhere(
+        (key, _) =>
+            key.startsWith('achievement.') ||
+            key.startsWith('achievement_date.'),
+      );
     return const JsonEncoder.withIndent('  ').convert({
       'format': 'dogwalk.history',
       'version': 1,
       'walks': walks,
+      'routes': {
+        for (final row in routes)
+          row.read<String>('walk_id'): jsonDecode(
+            row.read<String>('points_json'),
+          ),
+      },
       'places': (await listPlaces()).map((p) => p.toJson()).toList(),
       'settings': values,
     });
@@ -595,6 +662,11 @@ class WalkRepository {
       throw const FormatException('Неподдерживаемый формат DogWalk JSON');
     }
     final parsed = <WalkEntry>[];
+    final rawRoutes = value['routes'];
+    final routes = <String, WalkRoute>{};
+    if (rawRoutes != null && rawRoutes is! Map) {
+      throw const FormatException('Некорректные маршруты');
+    }
     for (final raw in value['walks'] as List) {
       if (raw is! Map) throw const FormatException('Некорректная запись');
       final entry = WalkEntry.fromSql(Map<String, dynamic>.from(raw));
@@ -609,6 +681,9 @@ class WalkRepository {
         throw const FormatException('Некорректные данные прогулки');
       }
       parsed.add(entry);
+      if (rawRoutes is Map && rawRoutes.containsKey(entry.id)) {
+        routes[entry.id] = WalkRoute.parse(rawRoutes[entry.id]);
+      }
     }
     var imported = 0, skipped = 0;
     final now = await clock.read();
@@ -642,7 +717,10 @@ class WalkRepository {
           }
         }
         values['place_id'] = selected.id;
+        if (routes.containsKey(entry.id)) values['record_route'] = 1;
         await _insert(values);
+        final track = routes[entry.id];
+        if (track != null) await _storeRoute(entry.id, track);
         await _queue(entry.id, 'upsert', now.wallMs);
         imported++;
       }

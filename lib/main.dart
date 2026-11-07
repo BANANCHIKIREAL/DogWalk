@@ -8,6 +8,7 @@ import 'app/dogwalk_app.dart';
 import 'app/providers.dart';
 import 'data/database/app_database.dart';
 import 'data/repositories/walk_repository.dart';
+import 'data/repositories/route_journal.dart';
 import 'platform/android/android_bridge.dart';
 
 Future<void> main() async {
@@ -23,6 +24,7 @@ Future<void> main() async {
       bridge,
       onCommitted: bridge.refreshWidget,
       onAchievement: bridge.notifyAchievement,
+      routeJournal: RouteJournal(configuration['routeJournalPath'] as String),
     );
     await repository.initialize();
     LicenseRegistry.addLicense(() async* {
@@ -35,6 +37,9 @@ Future<void> main() async {
         overrides: [
           repositoryProvider.overrideWithValue(repository),
           bridgeProvider.overrideWithValue(bridge),
+          tileCachePathProvider.overrideWithValue(
+            configuration['tileCachePath'] as String,
+          ),
           appVersionProvider.overrideWithValue(
             configuration['version'] as String? ?? '0.1.0',
           ),

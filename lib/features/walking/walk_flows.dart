@@ -79,6 +79,7 @@ class _StartSheetState extends ConsumerState<_StartSheet> {
   final form = GlobalKey<FormState>();
   late String type;
   bool busy = false;
+  bool recordRoute = false;
   String? selectedPlaceId;
   @override
   void initState() {
@@ -115,10 +116,31 @@ class _StartSheetState extends ConsumerState<_StartSheet> {
     if (!form.currentState!.validate() || busy) return;
     setState(() => busy = true);
     try {
-      await ref.read(bridgeProvider).enableSteps();
+      final bridge = ref.read(bridgeProvider);
+      if (recordRoute) {
+        final permission = await bridge.enableRoute();
+        if (!mounted) return;
+        if (permission != 'enabled') {
+          setState(() => busy = false);
+          showMessage(
+            context,
+            permission == 'gps_off'
+                ? 'Включи геолокацию или начни прогулку без маршрута'
+                : 'Разреши точную геопозицию или выключи запись маршрута',
+          );
+          return;
+        }
+      }
+      await bridge.enableSteps();
+      if (!mounted) return;
       await ref
           .read(repositoryProvider)
-          .start(place.text, type, placeId: selectedPlaceId);
+          .start(
+            place.text,
+            type,
+            placeId: selectedPlaceId,
+            recordRoute: recordRoute,
+          );
       if (mounted) Navigator.pop(context, true);
     } catch (error) {
       if (mounted) {
@@ -224,7 +246,18 @@ class _StartSheetState extends ConsumerState<_StartSheet> {
                 ],
                 onChanged: busy ? null : (v) => setState(() => type = v!),
               ),
-              const SizedBox(height: 24),
+              const SizedBox(height: 12),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                secondary: const Icon(Icons.route_outlined),
+                title: const Text('Записать маршрут'),
+                subtitle: const Text('GPS во время этой прогулки'),
+                value: recordRoute,
+                onChanged: busy
+                    ? null
+                    : (value) => setState(() => recordRoute = value),
+              ),
+              const SizedBox(height: 12),
               SizedBox(
                 width: double.infinity,
                 child: FilledButton.icon(

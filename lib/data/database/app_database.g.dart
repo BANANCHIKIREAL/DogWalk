@@ -592,6 +592,21 @@ class $WalksTable extends Walks with TableInfo<$WalksTable, WalkRecord> {
     requiredDuringInsert: false,
     defaultValue: const Constant(''),
   );
+  static const VerificationMeta _recordRouteMeta = const VerificationMeta(
+    'recordRoute',
+  );
+  @override
+  late final GeneratedColumn<bool> recordRoute = GeneratedColumn<bool>(
+    'record_route',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("record_route" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
   static const VerificationMeta _durationMsMeta = const VerificationMeta(
     'durationMs',
   );
@@ -761,6 +776,7 @@ class $WalksTable extends Walks with TableInfo<$WalksTable, WalkRecord> {
     steps,
     stepsPartial,
     trackingToken,
+    recordRoute,
     durationMs,
     accumulatedMs,
     anchorMonoMs,
@@ -916,6 +932,15 @@ class $WalksTable extends Walks with TableInfo<$WalksTable, WalkRecord> {
         trackingToken.isAcceptableOrUnknown(
           data['tracking_token']!,
           _trackingTokenMeta,
+        ),
+      );
+    }
+    if (data.containsKey('record_route')) {
+      context.handle(
+        _recordRouteMeta,
+        recordRoute.isAcceptableOrUnknown(
+          data['record_route']!,
+          _recordRouteMeta,
         ),
       );
     }
@@ -1108,6 +1133,10 @@ class $WalksTable extends Walks with TableInfo<$WalksTable, WalkRecord> {
         DriftSqlType.string,
         data['${effectivePrefix}tracking_token'],
       )!,
+      recordRoute: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}record_route'],
+      )!,
       durationMs: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}duration_ms'],
@@ -1186,6 +1215,7 @@ class WalkRecord extends DataClass implements Insertable<WalkRecord> {
   final int? steps;
   final bool stepsPartial;
   final String trackingToken;
+  final bool recordRoute;
   final int durationMs;
   final int accumulatedMs;
   final int anchorMonoMs;
@@ -1216,6 +1246,7 @@ class WalkRecord extends DataClass implements Insertable<WalkRecord> {
     this.steps,
     required this.stepsPartial,
     required this.trackingToken,
+    required this.recordRoute,
     required this.durationMs,
     required this.accumulatedMs,
     required this.anchorMonoMs,
@@ -1257,6 +1288,7 @@ class WalkRecord extends DataClass implements Insertable<WalkRecord> {
     }
     map['steps_partial'] = Variable<bool>(stepsPartial);
     map['tracking_token'] = Variable<String>(trackingToken);
+    map['record_route'] = Variable<bool>(recordRoute);
     map['duration_ms'] = Variable<int>(durationMs);
     map['accumulated_ms'] = Variable<int>(accumulatedMs);
     map['anchor_mono_ms'] = Variable<int>(anchorMonoMs);
@@ -1301,6 +1333,7 @@ class WalkRecord extends DataClass implements Insertable<WalkRecord> {
           : Value(steps),
       stepsPartial: Value(stepsPartial),
       trackingToken: Value(trackingToken),
+      recordRoute: Value(recordRoute),
       durationMs: Value(durationMs),
       accumulatedMs: Value(accumulatedMs),
       anchorMonoMs: Value(anchorMonoMs),
@@ -1341,6 +1374,7 @@ class WalkRecord extends DataClass implements Insertable<WalkRecord> {
       steps: serializer.fromJson<int?>(json['steps']),
       stepsPartial: serializer.fromJson<bool>(json['stepsPartial']),
       trackingToken: serializer.fromJson<String>(json['trackingToken']),
+      recordRoute: serializer.fromJson<bool>(json['recordRoute']),
       durationMs: serializer.fromJson<int>(json['durationMs']),
       accumulatedMs: serializer.fromJson<int>(json['accumulatedMs']),
       anchorMonoMs: serializer.fromJson<int>(json['anchorMonoMs']),
@@ -1376,6 +1410,7 @@ class WalkRecord extends DataClass implements Insertable<WalkRecord> {
       'steps': serializer.toJson<int?>(steps),
       'stepsPartial': serializer.toJson<bool>(stepsPartial),
       'trackingToken': serializer.toJson<String>(trackingToken),
+      'recordRoute': serializer.toJson<bool>(recordRoute),
       'durationMs': serializer.toJson<int>(durationMs),
       'accumulatedMs': serializer.toJson<int>(accumulatedMs),
       'anchorMonoMs': serializer.toJson<int>(anchorMonoMs),
@@ -1409,6 +1444,7 @@ class WalkRecord extends DataClass implements Insertable<WalkRecord> {
     Value<int?> steps = const Value.absent(),
     bool? stepsPartial,
     String? trackingToken,
+    bool? recordRoute,
     int? durationMs,
     int? accumulatedMs,
     int? anchorMonoMs,
@@ -1439,6 +1475,7 @@ class WalkRecord extends DataClass implements Insertable<WalkRecord> {
     steps: steps.present ? steps.value : this.steps,
     stepsPartial: stepsPartial ?? this.stepsPartial,
     trackingToken: trackingToken ?? this.trackingToken,
+    recordRoute: recordRoute ?? this.recordRoute,
     durationMs: durationMs ?? this.durationMs,
     accumulatedMs: accumulatedMs ?? this.accumulatedMs,
     anchorMonoMs: anchorMonoMs ?? this.anchorMonoMs,
@@ -1487,6 +1524,9 @@ class WalkRecord extends DataClass implements Insertable<WalkRecord> {
       trackingToken: data.trackingToken.present
           ? data.trackingToken.value
           : this.trackingToken,
+      recordRoute: data.recordRoute.present
+          ? data.recordRoute.value
+          : this.recordRoute,
       durationMs: data.durationMs.present
           ? data.durationMs.value
           : this.durationMs,
@@ -1542,6 +1582,7 @@ class WalkRecord extends DataClass implements Insertable<WalkRecord> {
           ..write('steps: $steps, ')
           ..write('stepsPartial: $stepsPartial, ')
           ..write('trackingToken: $trackingToken, ')
+          ..write('recordRoute: $recordRoute, ')
           ..write('durationMs: $durationMs, ')
           ..write('accumulatedMs: $accumulatedMs, ')
           ..write('anchorMonoMs: $anchorMonoMs, ')
@@ -1577,6 +1618,7 @@ class WalkRecord extends DataClass implements Insertable<WalkRecord> {
     steps,
     stepsPartial,
     trackingToken,
+    recordRoute,
     durationMs,
     accumulatedMs,
     anchorMonoMs,
@@ -1611,6 +1653,7 @@ class WalkRecord extends DataClass implements Insertable<WalkRecord> {
           other.steps == this.steps &&
           other.stepsPartial == this.stepsPartial &&
           other.trackingToken == this.trackingToken &&
+          other.recordRoute == this.recordRoute &&
           other.durationMs == this.durationMs &&
           other.accumulatedMs == this.accumulatedMs &&
           other.anchorMonoMs == this.anchorMonoMs &&
@@ -1643,6 +1686,7 @@ class WalksCompanion extends UpdateCompanion<WalkRecord> {
   final Value<int?> steps;
   final Value<bool> stepsPartial;
   final Value<String> trackingToken;
+  final Value<bool> recordRoute;
   final Value<int> durationMs;
   final Value<int> accumulatedMs;
   final Value<int> anchorMonoMs;
@@ -1674,6 +1718,7 @@ class WalksCompanion extends UpdateCompanion<WalkRecord> {
     this.steps = const Value.absent(),
     this.stepsPartial = const Value.absent(),
     this.trackingToken = const Value.absent(),
+    this.recordRoute = const Value.absent(),
     this.durationMs = const Value.absent(),
     this.accumulatedMs = const Value.absent(),
     this.anchorMonoMs = const Value.absent(),
@@ -1706,6 +1751,7 @@ class WalksCompanion extends UpdateCompanion<WalkRecord> {
     this.steps = const Value.absent(),
     this.stepsPartial = const Value.absent(),
     this.trackingToken = const Value.absent(),
+    this.recordRoute = const Value.absent(),
     this.durationMs = const Value.absent(),
     this.accumulatedMs = const Value.absent(),
     required int anchorMonoMs,
@@ -1753,6 +1799,7 @@ class WalksCompanion extends UpdateCompanion<WalkRecord> {
     Expression<int>? steps,
     Expression<bool>? stepsPartial,
     Expression<String>? trackingToken,
+    Expression<bool>? recordRoute,
     Expression<int>? durationMs,
     Expression<int>? accumulatedMs,
     Expression<int>? anchorMonoMs,
@@ -1786,6 +1833,7 @@ class WalksCompanion extends UpdateCompanion<WalkRecord> {
       if (steps != null) 'steps': steps,
       if (stepsPartial != null) 'steps_partial': stepsPartial,
       if (trackingToken != null) 'tracking_token': trackingToken,
+      if (recordRoute != null) 'record_route': recordRoute,
       if (durationMs != null) 'duration_ms': durationMs,
       if (accumulatedMs != null) 'accumulated_ms': accumulatedMs,
       if (anchorMonoMs != null) 'anchor_mono_ms': anchorMonoMs,
@@ -1820,6 +1868,7 @@ class WalksCompanion extends UpdateCompanion<WalkRecord> {
     Value<int?>? steps,
     Value<bool>? stepsPartial,
     Value<String>? trackingToken,
+    Value<bool>? recordRoute,
     Value<int>? durationMs,
     Value<int>? accumulatedMs,
     Value<int>? anchorMonoMs,
@@ -1852,6 +1901,7 @@ class WalksCompanion extends UpdateCompanion<WalkRecord> {
       steps: steps ?? this.steps,
       stepsPartial: stepsPartial ?? this.stepsPartial,
       trackingToken: trackingToken ?? this.trackingToken,
+      recordRoute: recordRoute ?? this.recordRoute,
       durationMs: durationMs ?? this.durationMs,
       accumulatedMs: accumulatedMs ?? this.accumulatedMs,
       anchorMonoMs: anchorMonoMs ?? this.anchorMonoMs,
@@ -1920,6 +1970,9 @@ class WalksCompanion extends UpdateCompanion<WalkRecord> {
     if (trackingToken.present) {
       map['tracking_token'] = Variable<String>(trackingToken.value);
     }
+    if (recordRoute.present) {
+      map['record_route'] = Variable<bool>(recordRoute.value);
+    }
     if (durationMs.present) {
       map['duration_ms'] = Variable<int>(durationMs.value);
     }
@@ -1984,6 +2037,7 @@ class WalksCompanion extends UpdateCompanion<WalkRecord> {
           ..write('steps: $steps, ')
           ..write('stepsPartial: $stepsPartial, ')
           ..write('trackingToken: $trackingToken, ')
+          ..write('recordRoute: $recordRoute, ')
           ..write('durationMs: $durationMs, ')
           ..write('accumulatedMs: $accumulatedMs, ')
           ..write('anchorMonoMs: $anchorMonoMs, ')
@@ -1997,6 +2051,226 @@ class WalksCompanion extends UpdateCompanion<WalkRecord> {
           ..write('deviceId: $deviceId, ')
           ..write('version: $version, ')
           ..write('syncStatus: $syncStatus, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $WalkRoutesTable extends WalkRoutes
+    with TableInfo<$WalkRoutesTable, WalkRoute> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $WalkRoutesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _walkIdMeta = const VerificationMeta('walkId');
+  @override
+  late final GeneratedColumn<String> walkId = GeneratedColumn<String>(
+    'walk_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES walks (id)',
+    ),
+  );
+  static const VerificationMeta _pointsJsonMeta = const VerificationMeta(
+    'pointsJson',
+  );
+  @override
+  late final GeneratedColumn<String> pointsJson = GeneratedColumn<String>(
+    'points_json',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [walkId, pointsJson];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'walk_routes';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<WalkRoute> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('walk_id')) {
+      context.handle(
+        _walkIdMeta,
+        walkId.isAcceptableOrUnknown(data['walk_id']!, _walkIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_walkIdMeta);
+    }
+    if (data.containsKey('points_json')) {
+      context.handle(
+        _pointsJsonMeta,
+        pointsJson.isAcceptableOrUnknown(data['points_json']!, _pointsJsonMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_pointsJsonMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {walkId};
+  @override
+  WalkRoute map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return WalkRoute(
+      walkId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}walk_id'],
+      )!,
+      pointsJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}points_json'],
+      )!,
+    );
+  }
+
+  @override
+  $WalkRoutesTable createAlias(String alias) {
+    return $WalkRoutesTable(attachedDatabase, alias);
+  }
+}
+
+class WalkRoute extends DataClass implements Insertable<WalkRoute> {
+  final String walkId;
+  final String pointsJson;
+  const WalkRoute({required this.walkId, required this.pointsJson});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['walk_id'] = Variable<String>(walkId);
+    map['points_json'] = Variable<String>(pointsJson);
+    return map;
+  }
+
+  WalkRoutesCompanion toCompanion(bool nullToAbsent) {
+    return WalkRoutesCompanion(
+      walkId: Value(walkId),
+      pointsJson: Value(pointsJson),
+    );
+  }
+
+  factory WalkRoute.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return WalkRoute(
+      walkId: serializer.fromJson<String>(json['walkId']),
+      pointsJson: serializer.fromJson<String>(json['pointsJson']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'walkId': serializer.toJson<String>(walkId),
+      'pointsJson': serializer.toJson<String>(pointsJson),
+    };
+  }
+
+  WalkRoute copyWith({String? walkId, String? pointsJson}) => WalkRoute(
+    walkId: walkId ?? this.walkId,
+    pointsJson: pointsJson ?? this.pointsJson,
+  );
+  WalkRoute copyWithCompanion(WalkRoutesCompanion data) {
+    return WalkRoute(
+      walkId: data.walkId.present ? data.walkId.value : this.walkId,
+      pointsJson: data.pointsJson.present
+          ? data.pointsJson.value
+          : this.pointsJson,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('WalkRoute(')
+          ..write('walkId: $walkId, ')
+          ..write('pointsJson: $pointsJson')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(walkId, pointsJson);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is WalkRoute &&
+          other.walkId == this.walkId &&
+          other.pointsJson == this.pointsJson);
+}
+
+class WalkRoutesCompanion extends UpdateCompanion<WalkRoute> {
+  final Value<String> walkId;
+  final Value<String> pointsJson;
+  final Value<int> rowid;
+  const WalkRoutesCompanion({
+    this.walkId = const Value.absent(),
+    this.pointsJson = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  WalkRoutesCompanion.insert({
+    required String walkId,
+    required String pointsJson,
+    this.rowid = const Value.absent(),
+  }) : walkId = Value(walkId),
+       pointsJson = Value(pointsJson);
+  static Insertable<WalkRoute> custom({
+    Expression<String>? walkId,
+    Expression<String>? pointsJson,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (walkId != null) 'walk_id': walkId,
+      if (pointsJson != null) 'points_json': pointsJson,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  WalkRoutesCompanion copyWith({
+    Value<String>? walkId,
+    Value<String>? pointsJson,
+    Value<int>? rowid,
+  }) {
+    return WalkRoutesCompanion(
+      walkId: walkId ?? this.walkId,
+      pointsJson: pointsJson ?? this.pointsJson,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (walkId.present) {
+      map['walk_id'] = Variable<String>(walkId.value);
+    }
+    if (pointsJson.present) {
+      map['points_json'] = Variable<String>(pointsJson.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('WalkRoutesCompanion(')
+          ..write('walkId: $walkId, ')
+          ..write('pointsJson: $pointsJson, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -3541,6 +3815,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
   late final $PlacesTable places = $PlacesTable(this);
   late final $WalksTable walks = $WalksTable(this);
+  late final $WalkRoutesTable walkRoutes = $WalkRoutesTable(this);
   late final $AppSettingsTable appSettings = $AppSettingsTable(this);
   late final $SyncOutboxTable syncOutbox = $SyncOutboxTable(this);
   late final $DevicesTable devices = $DevicesTable(this);
@@ -3553,6 +3828,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   List<DatabaseSchemaEntity> get allSchemaEntities => [
     places,
     walks,
+    walkRoutes,
     appSettings,
     syncOutbox,
     devices,
@@ -3897,6 +4173,7 @@ typedef $$WalksTableCreateCompanionBuilder = WalksCompanion Function({
   Value<int?> steps,
   Value<bool> stepsPartial,
   Value<String> trackingToken,
+  Value<bool> recordRoute,
   Value<int> durationMs,
   Value<int> accumulatedMs,
   required int anchorMonoMs,
@@ -3929,6 +4206,7 @@ typedef $$WalksTableUpdateCompanionBuilder = WalksCompanion Function({
   Value<int?> steps,
   Value<bool> stepsPartial,
   Value<String> trackingToken,
+  Value<bool> recordRoute,
   Value<int> durationMs,
   Value<int> accumulatedMs,
   Value<int> anchorMonoMs,
@@ -3963,6 +4241,24 @@ final class $$WalksTableReferences
     if (item == null) return manager;
     return ProcessedTableManager(
       manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+
+  static MultiTypedResultKey<$WalkRoutesTable, List<WalkRoute>>
+  _walkRoutesRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.walkRoutes,
+    aliasName: 'walks__id__walk_routes__walk_id',
+  );
+
+  $$WalkRoutesTableProcessedTableManager get walkRoutesRefs {
+    final manager = $$WalkRoutesTableTableManager(
+      $_db,
+      $_db.walkRoutes,
+    ).filter((f) => f.walkId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_walkRoutesRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
     );
   }
 
@@ -4068,6 +4364,11 @@ class $$WalksTableFilterComposer extends Composer<_$AppDatabase, $WalksTable> {
     builder: (column) => ColumnFilters(column),
   );
 
+  ColumnFilters<bool> get recordRoute => $composableBuilder(
+    column: $table.recordRoute,
+    builder: (column) => ColumnFilters(column),
+  );
+
   ColumnFilters<int> get durationMs => $composableBuilder(
     column: $table.durationMs,
     builder: (column) => ColumnFilters(column),
@@ -4154,6 +4455,31 @@ class $$WalksTableFilterComposer extends Composer<_$AppDatabase, $WalksTable> {
           ),
     );
     return composer;
+  }
+
+  Expression<bool> walkRoutesRefs(
+    Expression<bool> Function($$WalkRoutesTableFilterComposer f) f,
+  ) {
+    final $$WalkRoutesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.walkRoutes,
+      getReferencedColumn: (t) => t.walkId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$WalkRoutesTableFilterComposer(
+            $db: $db,
+            $table: $db.walkRoutes,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
   }
 
   Expression<bool> syncOutboxRefs(
@@ -4263,6 +4589,11 @@ class $$WalksTableOrderingComposer
 
   ColumnOrderings<String> get trackingToken => $composableBuilder(
     column: $table.trackingToken,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get recordRoute => $composableBuilder(
+    column: $table.recordRoute,
     builder: (column) => ColumnOrderings(column),
   );
 
@@ -4425,6 +4756,11 @@ class $$WalksTableAnnotationComposer
     builder: (column) => column,
   );
 
+  GeneratedColumn<bool> get recordRoute => $composableBuilder(
+    column: $table.recordRoute,
+    builder: (column) => column,
+  );
+
   GeneratedColumn<int> get durationMs => $composableBuilder(
     column: $table.durationMs,
     builder: (column) => column,
@@ -4507,6 +4843,31 @@ class $$WalksTableAnnotationComposer
     return composer;
   }
 
+  Expression<T> walkRoutesRefs<T extends Object>(
+    Expression<T> Function($$WalkRoutesTableAnnotationComposer a) f,
+  ) {
+    final $$WalkRoutesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.walkRoutes,
+      getReferencedColumn: (t) => t.walkId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$WalkRoutesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.walkRoutes,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
   Expression<T> syncOutboxRefs<T extends Object>(
     Expression<T> Function($$SyncOutboxTableAnnotationComposer a) f,
   ) {
@@ -4546,7 +4907,11 @@ class $$WalksTableTableManager
           $$WalksTableUpdateCompanionBuilder,
           (WalkRecord, $$WalksTableReferences),
           WalkRecord,
-          PrefetchHooks Function({bool placeId, bool syncOutboxRefs})
+          PrefetchHooks Function({
+            bool placeId,
+            bool walkRoutesRefs,
+            bool syncOutboxRefs,
+          })
         > {
   $$WalksTableTableManager(_$AppDatabase db, $WalksTable table)
     : super(
@@ -4577,6 +4942,7 @@ class $$WalksTableTableManager
                 Value<int?> steps = const Value.absent(),
                 Value<bool> stepsPartial = const Value.absent(),
                 Value<String> trackingToken = const Value.absent(),
+                Value<bool> recordRoute = const Value.absent(),
                 Value<int> durationMs = const Value.absent(),
                 Value<int> accumulatedMs = const Value.absent(),
                 Value<int> anchorMonoMs = const Value.absent(),
@@ -4608,6 +4974,7 @@ class $$WalksTableTableManager
                 steps: steps,
                 stepsPartial: stepsPartial,
                 trackingToken: trackingToken,
+                recordRoute: recordRoute,
                 durationMs: durationMs,
                 accumulatedMs: accumulatedMs,
                 anchorMonoMs: anchorMonoMs,
@@ -4641,6 +5008,7 @@ class $$WalksTableTableManager
                 Value<int?> steps = const Value.absent(),
                 Value<bool> stepsPartial = const Value.absent(),
                 Value<String> trackingToken = const Value.absent(),
+                Value<bool> recordRoute = const Value.absent(),
                 Value<int> durationMs = const Value.absent(),
                 Value<int> accumulatedMs = const Value.absent(),
                 required int anchorMonoMs,
@@ -4672,6 +5040,7 @@ class $$WalksTableTableManager
                 steps: steps,
                 stepsPartial: stepsPartial,
                 trackingToken: trackingToken,
+                recordRoute: recordRoute,
                 durationMs: durationMs,
                 accumulatedMs: accumulatedMs,
                 anchorMonoMs: anchorMonoMs,
@@ -4695,63 +5064,94 @@ class $$WalksTableTableManager
                 ),
               )
               .toList(),
-          prefetchHooksCallback: ({placeId = false, syncOutboxRefs = false}) {
-            return PrefetchHooks(
-              db: db,
-              explicitlyWatchedTables: [if (syncOutboxRefs) db.syncOutbox],
-              addJoins:
-                  <
-                    T extends TableManagerState<
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic
-                    >
-                  >(state) {
-                    if (placeId) {
-                      state = state.withJoin(
-                        currentTable: table,
-                        currentColumn: table.placeId,
-                        referencedTable: $$WalksTableReferences._placeIdTable(
-                          db,
-                        ),
-                        referencedColumn: $$WalksTableReferences
-                            ._placeIdTable(db)
-                            .id,
-                      ) as T;
-                    }
+          prefetchHooksCallback:
+              ({
+                placeId = false,
+                walkRoutesRefs = false,
+                syncOutboxRefs = false,
+              }) {
+                return PrefetchHooks(
+                  db: db,
+                  explicitlyWatchedTables: [
+                    if (walkRoutesRefs) db.walkRoutes,
+                    if (syncOutboxRefs) db.syncOutbox,
+                  ],
+                  addJoins:
+                      <
+                        T extends TableManagerState<
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic
+                        >
+                      >(state) {
+                        if (placeId) {
+                          state = state.withJoin(
+                            currentTable: table,
+                            currentColumn: table.placeId,
+                            referencedTable: $$WalksTableReferences
+                                ._placeIdTable(db),
+                            referencedColumn: $$WalksTableReferences
+                                ._placeIdTable(db)
+                                .id,
+                          ) as T;
+                        }
 
-                    return state;
+                        return state;
+                      },
+                  getPrefetchedDataCallback: (items) async {
+                    return [
+                      if (walkRoutesRefs)
+                        await $_getPrefetchedDataByColumns<
+                          WalkRecord,
+                          $WalksTable,
+                          WalkRoute,
+                          $WalkRoutesTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$WalksTableReferences
+                              ._walkRoutesRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$WalksTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).walkRoutesRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'walk_id',
+                          typedResults: items,
+                        ),
+                      if (syncOutboxRefs)
+                        await $_getPrefetchedDataByColumns<
+                          WalkRecord,
+                          $WalksTable,
+                          SyncOutboxData,
+                          $SyncOutboxTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$WalksTableReferences
+                              ._syncOutboxRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$WalksTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).syncOutboxRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'walk_id',
+                          typedResults: items,
+                        ),
+                    ];
                   },
-              getPrefetchedDataCallback: (items) async {
-                return [
-                  if (syncOutboxRefs)
-                    await $_getPrefetchedDataByColumns<
-                      WalkRecord,
-                      $WalksTable,
-                      SyncOutboxData,
-                      $SyncOutboxTable
-                    >(
-                      currentTable: table,
-                      referencedTable: $$WalksTableReferences
-                          ._syncOutboxRefsTable(db),
-                      managerFromTypedResult: (p0) =>
-                          $$WalksTableReferences(db, table, p0).syncOutboxRefs,
-                      currentColumn: 'id',
-                      referencedColumn: 'walk_id',
-                      typedResults: items,
-                    ),
-                ];
+                );
               },
-            );
-          },
         ),
       );
 }
@@ -4768,7 +5168,269 @@ typedef $$WalksTableProcessedTableManager =
       $$WalksTableUpdateCompanionBuilder,
       (WalkRecord, $$WalksTableReferences),
       WalkRecord,
-      PrefetchHooks Function({bool placeId, bool syncOutboxRefs})
+      PrefetchHooks Function({
+        bool placeId,
+        bool walkRoutesRefs,
+        bool syncOutboxRefs,
+      })
+    >;
+typedef $$WalkRoutesTableCreateCompanionBuilder = WalkRoutesCompanion Function({
+  required String walkId,
+  required String pointsJson,
+  Value<int> rowid,
+});
+typedef $$WalkRoutesTableUpdateCompanionBuilder = WalkRoutesCompanion Function({
+  Value<String> walkId,
+  Value<String> pointsJson,
+  Value<int> rowid,
+});
+
+final class $$WalkRoutesTableReferences
+    extends BaseReferences<_$AppDatabase, $WalkRoutesTable, WalkRoute> {
+  $$WalkRoutesTableReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static $WalksTable _walkIdTable(_$AppDatabase db) =>
+      db.walks.createAlias('walk_routes__walk_id__walks__id');
+
+  $$WalksTableProcessedTableManager get walkId {
+    final $_column = $_itemColumn<String>('walk_id')!;
+
+    final manager = $$WalksTableTableManager(
+      $_db,
+      $_db.walks,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_walkIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$WalkRoutesTableFilterComposer
+    extends Composer<_$AppDatabase, $WalkRoutesTable> {
+  $$WalkRoutesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get pointsJson => $composableBuilder(
+    column: $table.pointsJson,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$WalksTableFilterComposer get walkId {
+    final $$WalksTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.walkId,
+      referencedTable: $db.walks,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$WalksTableFilterComposer(
+            $db: $db,
+            $table: $db.walks,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$WalkRoutesTableOrderingComposer
+    extends Composer<_$AppDatabase, $WalkRoutesTable> {
+  $$WalkRoutesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get pointsJson => $composableBuilder(
+    column: $table.pointsJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$WalksTableOrderingComposer get walkId {
+    final $$WalksTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.walkId,
+      referencedTable: $db.walks,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$WalksTableOrderingComposer(
+            $db: $db,
+            $table: $db.walks,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$WalkRoutesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $WalkRoutesTable> {
+  $$WalkRoutesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get pointsJson => $composableBuilder(
+    column: $table.pointsJson,
+    builder: (column) => column,
+  );
+
+  $$WalksTableAnnotationComposer get walkId {
+    final $$WalksTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.walkId,
+      referencedTable: $db.walks,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$WalksTableAnnotationComposer(
+            $db: $db,
+            $table: $db.walks,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$WalkRoutesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $WalkRoutesTable,
+          WalkRoute,
+          $$WalkRoutesTableFilterComposer,
+          $$WalkRoutesTableOrderingComposer,
+          $$WalkRoutesTableAnnotationComposer,
+          $$WalkRoutesTableCreateCompanionBuilder,
+          $$WalkRoutesTableUpdateCompanionBuilder,
+          (WalkRoute, $$WalkRoutesTableReferences),
+          WalkRoute,
+          PrefetchHooks Function({bool walkId})
+        > {
+  $$WalkRoutesTableTableManager(_$AppDatabase db, $WalkRoutesTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$WalkRoutesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$WalkRoutesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$WalkRoutesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> walkId = const Value.absent(),
+                Value<String> pointsJson = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => WalkRoutesCompanion(
+                walkId: walkId,
+                pointsJson: pointsJson,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String walkId,
+                required String pointsJson,
+                Value<int> rowid = const Value.absent(),
+              }) => WalkRoutesCompanion.insert(
+                walkId: walkId,
+                pointsJson: pointsJson,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$WalkRoutesTable, WalkRoute>(table),
+                  $$WalkRoutesTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({walkId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (walkId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.walkId,
+                        referencedTable: $$WalkRoutesTableReferences
+                            ._walkIdTable(db),
+                        referencedColumn: $$WalkRoutesTableReferences
+                            ._walkIdTable(db)
+                            .id,
+                      ) as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$WalkRoutesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $WalkRoutesTable,
+      WalkRoute,
+      $$WalkRoutesTableFilterComposer,
+      $$WalkRoutesTableOrderingComposer,
+      $$WalkRoutesTableAnnotationComposer,
+      $$WalkRoutesTableCreateCompanionBuilder,
+      $$WalkRoutesTableUpdateCompanionBuilder,
+      (WalkRoute, $$WalkRoutesTableReferences),
+      WalkRoute,
+      PrefetchHooks Function({bool walkId})
     >;
 typedef $$AppSettingsTableCreateCompanionBuilder =
     AppSettingsCompanion Function({
@@ -5809,6 +6471,8 @@ class $AppDatabaseManager {
       $$PlacesTableTableManager(_db, _db.places);
   $$WalksTableTableManager get walks =>
       $$WalksTableTableManager(_db, _db.walks);
+  $$WalkRoutesTableTableManager get walkRoutes =>
+      $$WalkRoutesTableTableManager(_db, _db.walkRoutes);
   $$AppSettingsTableTableManager get appSettings =>
       $$AppSettingsTableTableManager(_db, _db.appSettings);
   $$SyncOutboxTableTableManager get syncOutbox =>

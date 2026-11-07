@@ -127,7 +127,8 @@ void main() {
       expect(find.text('Парк у озера'), findsOneWidget);
       await tester.tap(find.text('Итоги'));
       await tester.pumpAndSettle();
-      expect(find.text('1 прогулок'), findsOneWidget);
+      expect(find.text('Карточка недели'), findsOneWidget);
+      expect(find.textContaining('Прогулок 1'), findsOneWidget);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pumpAndSettle();

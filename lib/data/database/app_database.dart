@@ -23,6 +23,7 @@ class Walks extends Table {
   IntColumn get steps => integer().nullable()();
   BoolColumn get stepsPartial => boolean().withDefault(const Constant(false))();
   TextColumn get trackingToken => text().withDefault(const Constant(''))();
+  BoolColumn get recordRoute => boolean().withDefault(const Constant(false))();
   IntColumn get durationMs => integer().withDefault(const Constant(0))();
   IntColumn get accumulatedMs => integer().withDefault(const Constant(0))();
   IntColumn get anchorMonoMs => integer()();
@@ -44,6 +45,13 @@ class Walks extends Table {
     "CHECK(status IN ('active','completed'))",
     "CHECK(walk_type IN ('morning','evening','other'))",
   ];
+}
+
+class WalkRoutes extends Table {
+  TextColumn get walkId => text().references(Walks, #id)();
+  TextColumn get pointsJson => text()();
+  @override
+  Set<Column> get primaryKey => {walkId};
 }
 
 @DataClassName('SettingRecord')
@@ -107,6 +115,7 @@ class SyncConflicts extends Table {
 @DriftDatabase(
   tables: [
     Walks,
+    WalkRoutes,
     Places,
     AppSettings,
     SyncOutbox,
@@ -130,7 +139,7 @@ class AppDatabase extends _$AppDatabase {
       );
   AppDatabase.forTesting(super.executor);
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 4;
   @override
   MigrationStrategy get migration => MigrationStrategy(
     onCreate: (m) async {
@@ -149,7 +158,7 @@ class AppDatabase extends _$AppDatabase {
       );
     },
     onUpgrade: (m, from, to) async {
-      if (from < 1 || from > 2 || to != 3) {
+      if (from < 1 || from > 3 || to != 4) {
         throw StateError('Нет миграции базы $from → $to. Данные не изменены.');
       }
       await transaction(() async {
@@ -179,12 +188,16 @@ class AppDatabase extends _$AppDatabase {
             );
           }
         }
-        await m.addColumn(walks, walks.steps);
-        await m.addColumn(walks, walks.stepsPartial);
-        await m.addColumn(walks, walks.trackingToken);
-        await customStatement(
-          "UPDATE walks SET tracking_token=id WHERE status='active'",
-        );
+        if (from < 3) {
+          await m.addColumn(walks, walks.steps);
+          await m.addColumn(walks, walks.stepsPartial);
+          await m.addColumn(walks, walks.trackingToken);
+          await customStatement(
+            "UPDATE walks SET tracking_token=id WHERE status='active'",
+          );
+        }
+        await m.addColumn(walks, walks.recordRoute);
+        await m.createTable(walkRoutes);
       });
     },
   );

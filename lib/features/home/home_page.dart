@@ -333,6 +333,10 @@ class _ActiveCard extends ConsumerWidget {
             ),
           const SizedBox(height: 24),
           _StepsTile(walk: walk, reading: reading),
+          if (walk.recordRoute) ...[
+            const SizedBox(height: 10),
+            _RouteStatus(walk: walk, reading: reading),
+          ],
           const SizedBox(height: 20),
           if (timer != null) ...[
             WalkProgress(elapsedMs: timer.elapsedMs),
@@ -350,6 +354,59 @@ class _ActiveCard extends ConsumerWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _RouteStatus extends ConsumerWidget {
+  const _RouteStatus({required this.walk, required this.reading});
+  final WalkEntry walk;
+  final ClockReading? reading;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final status =
+        reading?.routeWalkId == walk.id &&
+            reading?.routeToken == walk.trackingToken
+        ? reading?.routeStatus
+        : 'waiting';
+    final label = switch (status) {
+      'recording' => 'Маршрут записывается',
+      'searching' => 'Поиск сигнала GPS',
+      'full' => 'Достигнут предел записи маршрута',
+      'storage' => 'Не удалось записать точку GPS',
+      _ => 'GPS ожидает разрешения или включения',
+    };
+    return Row(
+      children: [
+        const Icon(Icons.route_outlined, size: 18),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(label, style: Theme.of(context).textTheme.bodySmall),
+        ),
+        if (status == 'waiting')
+          TextButton(
+            onPressed: () async {
+              final bridge = ref.read(bridgeProvider);
+              try {
+                final result = await bridge.enableRoute();
+                if (result == 'enabled') {
+                  await bridge.refreshWidget();
+                } else if (context.mounted) {
+                  showMessage(
+                    context,
+                    result == 'gps_off'
+                        ? 'Включи геолокацию в Android'
+                        : 'Разреши точную геопозицию в настройках Android',
+                  );
+                }
+              } catch (error) {
+                if (context.mounted) showMessage(context, readableError(error));
+              }
+            },
+            child: const Text('Включить'),
+          ),
+      ],
     );
   }
 }

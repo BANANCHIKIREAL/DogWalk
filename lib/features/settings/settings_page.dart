@@ -166,7 +166,7 @@ class _SettingsState extends ConsumerState<SettingsPage> {
                 ListTile(
                   contentPadding: EdgeInsets.zero,
                   leading: const Icon(Icons.download_outlined),
-                  title: const Text('Экспорт JSON'),
+                  title: const Text('Экспорт JSON с маршрутами'),
                   onTap: busy
                       ? null
                       : () => run(() async {

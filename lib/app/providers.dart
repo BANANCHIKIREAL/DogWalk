@@ -4,6 +4,7 @@ import 'dart:async';
 
 import '../data/repositories/walk_repository.dart';
 import '../domain/models/walk.dart';
+import '../domain/models/walk_route.dart';
 import '../domain/models/place.dart';
 import '../domain/services/walk_clock.dart';
 import '../platform/android/android_bridge.dart';
@@ -13,6 +14,10 @@ final repositoryProvider = Provider<WalkRepository>(
 );
 final bridgeProvider = Provider<AndroidBridge>((ref) => AndroidBridge());
 final appVersionProvider = Provider<String>((ref) => '0.1.0');
+final tileCachePathProvider = Provider<String?>((ref) => null);
+final walkRouteProvider = FutureProvider.autoDispose.family<WalkRoute?, String>(
+  (ref, id) => ref.watch(repositoryProvider).route(id),
+);
 final walksProvider = StreamProvider<List<WalkEntry>>(
   (ref) => ref.watch(repositoryProvider).watchWalks(),
 );

@@ -10,6 +10,7 @@ import '../../domain/models/walk.dart';
 import '../../domain/services/walk_statistics.dart';
 import '../../shared/widgets/components.dart';
 import 'places_statistics_panel.dart';
+import 'week_summary_card.dart';
 
 class StatisticsPage extends ConsumerStatefulWidget {
   const StatisticsPage({super.key});
@@ -176,45 +177,54 @@ class _StatisticsState extends ConsumerState<StatisticsPage> {
                     ],
                   ),
                   const SizedBox(height: 16),
-                  Panel(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Время вместе',
-                          style: Theme.of(context).textTheme.bodyMedium
-                              ?.copyWith(
-                                color: Theme.of(context)
-                                    .colorScheme
-                                    .onSurfaceVariant,
-                              ),
-                        ),
-                        const SizedBox(height: 10),
-                        Text(
-                          durationText(stats.totalMs),
-                          style: Theme.of(context).textTheme.headlineLarge
-                              ?.copyWith(fontSize: 36),
-                        ),
-                        const SizedBox(height: 5),
-                        Text(
-                          '${stats.count} прогулок',
-                          style: Theme.of(context).textTheme.bodyLarge,
-                        ),
-                        if (period != StatsPeriod.all)
-                          Padding(
-                            padding: const EdgeInsets.only(top: 13),
-                            child: Text(
-                              previous.totalMs == 0
-                                  ? (previous.count == 0
-                                        ? 'В предыдущем периоде прогулок не было'
-                                        : 'В предыдущем периоде: ${durationText(previous.totalMs)}')
-                                  : '${stats.totalMs >= previous.totalMs ? '+' : ''}${((stats.totalMs - previous.totalMs) / previous.totalMs * 100).round()}% к предыдущему периоду',
-                              style: Theme.of(context).textTheme.bodySmall,
-                            ),
+                  if (period == StatsPeriod.week)
+                    WeekSummaryCard(
+                      stats: stats,
+                      previous: previous,
+                      window: window,
+                      places: ref.watch(placesProvider).asData?.value ?? [],
+                      settings: ref.watch(settingsProvider).asData?.value ?? {},
+                    )
+                  else
+                    Panel(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Время вместе',
+                            style: Theme.of(context).textTheme.bodyMedium
+                                ?.copyWith(
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .onSurfaceVariant,
+                                ),
                           ),
-                      ],
+                          const SizedBox(height: 10),
+                          Text(
+                            durationText(stats.totalMs),
+                            style: Theme.of(context).textTheme.headlineLarge
+                                ?.copyWith(fontSize: 36),
+                          ),
+                          const SizedBox(height: 5),
+                          Text(
+                            '${stats.count} прогулок',
+                            style: Theme.of(context).textTheme.bodyLarge,
+                          ),
+                          if (period != StatsPeriod.all)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 13),
+                              child: Text(
+                                previous.totalMs == 0
+                                    ? (previous.count == 0
+                                          ? 'В предыдущем периоде прогулок не было'
+                                          : 'В предыдущем периоде: ${durationText(previous.totalMs)}')
+                                    : '${stats.totalMs >= previous.totalMs ? '+' : ''}${((stats.totalMs - previous.totalMs) / previous.totalMs * 100).round()}% к предыдущему периоду',
+                                style: Theme.of(context).textTheme.bodySmall,
+                              ),
+                            ),
+                        ],
+                      ),
                     ),
-                  ),
                   const SizedBox(height: 16),
                   Panel(
                     child: Column(

@@ -19,6 +19,9 @@ class AndroidBridge implements ClockSource {
       steps: values['steps'] as int?,
       stepsPartial: values['stepsPartial'] == true,
       stepStatus: values['stepStatus'] as String? ?? 'unknown',
+      routeWalkId: values['routeWalkId'] as String?,
+      routeToken: values['routeToken'] as String?,
+      routeStatus: values['routeStatus'] as String?,
       wallMs: values['wallMs'] as int,
       monoMs: values['monoMs'] as int,
       bootCount: values['bootCount'] as int,
@@ -29,6 +32,10 @@ class AndroidBridge implements ClockSource {
 
   Future<String> enableSteps() async =>
       (await channel.invokeMethod<String>('enableSteps')) ?? 'unavailable';
+  Future<String> enableRoute() async =>
+      (await channel.invokeMethod<String>('enableRoute')) ?? 'permission';
+  Future<void> openMapAttribution() async =>
+      channel.invokeMethod<void>('openMapAttribution');
   Future<void> refreshWidget() async =>
       channel.invokeMethod<void>('refreshWidget');
   Future<void> openReleases() async =>

@@ -27,6 +27,7 @@ class WalkEntry {
     this.steps,
     this.stepsPartial = false,
     this.trackingToken = '',
+    this.recordRoute = false,
   });
   final String id, localStartDate, timezoneId, walkType, placeName, notes;
   final String status, timeQuality, deviceId;
@@ -34,6 +35,7 @@ class WalkEntry {
   final int? steps;
   final bool stepsPartial;
   final String trackingToken;
+  final bool recordRoute;
   final int startedAtUtcMs, startOffsetMinutes, endOffsetMinutes;
   final int durationMs,
       accumulatedMs,
@@ -60,6 +62,7 @@ class WalkEntry {
     steps: row['steps'] as int?,
     stepsPartial: row['steps_partial'] == 1 || row['steps_partial'] == true,
     trackingToken: row['tracking_token'] as String? ?? '',
+    recordRoute: row['record_route'] == 1 || row['record_route'] == true,
     id: row['id'] as String,
     startedAtUtcMs: row['started_at_utc_ms'] as int,
     endedAtUtcMs: row['ended_at_utc_ms'] as int?,
@@ -89,6 +92,7 @@ class WalkEntry {
     'steps': steps,
     'steps_partial': stepsPartial ? 1 : 0,
     'tracking_token': trackingToken,
+    'record_route': recordRoute ? 1 : 0,
     'id': id,
     'user_id': null,
     'started_at_utc_ms': startedAtUtcMs,

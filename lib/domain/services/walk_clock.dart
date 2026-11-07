@@ -12,6 +12,9 @@ class ClockReading {
     this.steps,
     this.stepsPartial = false,
     this.stepStatus = 'unknown',
+    this.routeWalkId,
+    this.routeToken,
+    this.routeStatus,
   });
   final int wallMs, monoMs, bootCount, offsetMinutes;
   final String timezoneId;
@@ -19,6 +22,7 @@ class ClockReading {
   final int? steps;
   final bool stepsPartial;
   final String stepStatus;
+  final String? routeWalkId, routeToken, routeStatus;
   DateTime get civil => DateTime.fromMillisecondsSinceEpoch(
     wallMs + offsetMinutes * 60000,
     isUtc: true,

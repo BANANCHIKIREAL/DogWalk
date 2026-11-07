@@ -29,7 +29,8 @@ import java.util.TimeZone
 data class WidgetState(val active:Boolean=false,val draft:Boolean=false,
     val elapsed:Long=0,val place:String="",val started:String="",val approximate:Boolean=false,
     val theme:String="system",val unavailable:Boolean=false,
-    val id:String="",val token:String="",val steps:Long?=null,val stepsPartial:Boolean=false,val segmentMono:Long=0)
+    val id:String="",val token:String="",val steps:Long?=null,val stepsPartial:Boolean=false,val segmentMono:Long=0,
+    val recordRoute:Boolean=false)
 
 /** This entire component runs in :widget_reader; it never loads the Drift engine. */
 object WidgetRenderer {
@@ -38,16 +39,16 @@ object WidgetRenderer {
         val path=context.getDatabasePath("dogwalk.sqlite").canonicalFile
         if(!path.exists())return WidgetState()
         return SQLiteDatabase.openDatabase(path.path,null,SQLiteDatabase.OPEN_READONLY or SQLiteDatabase.NO_LOCALIZED_COLLATORS).use { db ->
-            if(db.version!=3)return@use WidgetState(unavailable=true)
+            if(db.version!=4)return@use WidgetState(unavailable=true)
             val theme=db.rawQuery("SELECT value FROM app_settings WHERE key='theme'",null).use {if(it.moveToFirst())it.getString(0)else "system"}
-            db.rawQuery("SELECT status,started_at_utc_ms,accumulated_ms,anchor_mono_ms,checkpoint_wall_ms,boot_count,time_quality,finish_draft,place_name,duration_ms,start_offset_minutes,id,tracking_token,steps,steps_partial FROM walks WHERE deleted_at_ms IS NULL AND (status='active' OR finish_draft=1) ORDER BY CASE WHEN status='active' THEN 0 ELSE 1 END,started_at_utc_ms DESC LIMIT 1",null).use { c ->
+            db.rawQuery("SELECT status,started_at_utc_ms,accumulated_ms,anchor_mono_ms,checkpoint_wall_ms,boot_count,time_quality,finish_draft,place_name,duration_ms,start_offset_minutes,id,tracking_token,steps,steps_partial,record_route FROM walks WHERE deleted_at_ms IS NULL AND (status='active' OR finish_draft=1) ORDER BY CASE WHEN status='active' THEN 0 ELSE 1 END,started_at_utc_ms DESC LIMIT 1",null).use { c ->
                 if(!c.moveToFirst())return@use WidgetState(theme=theme)
                 val active=c.getString(0)=="active"
                 val boot=Settings.Global.getInt(context.contentResolver,Settings.Global.BOOT_COUNT,-1)
                 val sameBoot=c.getInt(5)>=0 && c.getInt(5)==boot
                 val elapsed=if(!active)c.getLong(9) else c.getLong(2)+if(sameBoot)(SystemClock.elapsedRealtime()-c.getLong(3)).coerceAtLeast(0) else (System.currentTimeMillis()-c.getLong(4)).coerceAtLeast(0)
                 val format=SimpleDateFormat("HH:mm",Locale.ROOT).apply {timeZone=TimeZone.getTimeZone("UTC")}
-                WidgetState(id=c.getString(11),token=c.getString(12),
+                WidgetState(id=c.getString(11),token=c.getString(12),recordRoute=c.getInt(15)==1,
                     steps=if(c.isNull(13))null else c.getLong(13),stepsPartial=c.getInt(14)==1,
                     segmentMono=if(sameBoot)c.getLong(3)else 0,
                     active=active,draft=c.getInt(7)==1,elapsed=elapsed,
@@ -273,11 +274,11 @@ class WidgetReaderProvider:ContentProvider() {
     override fun onCreate()=true
     override fun call(method:String,arg:String?,extras:Bundle?):Bundle {
         val ctx=requireNotNull(context)
-        if(method=="steps")return StepJournal.snapshot(ctx)
+        if(method=="steps")return StepJournal.snapshot(ctx).apply { RouteRecorder.addStatus(this) }
         check(method=="update")
         val state=WidgetRenderer.read(ctx)
         WidgetRenderer.update(ctx,state)
-        return Bundle().apply { putBoolean("trackingStarted",WalkTrackingService.sync(ctx,state)) }
+        return Bundle().apply { putBoolean("trackingStarted",WalkTrackingService.sync(ctx,state,extras?.getBoolean("visible") == true)) }
     }
     override fun query(uri:Uri,p:Array<out String>?,s:String?,a:Array<out String>?,o:String?):Cursor?=null
     override fun getType(uri:Uri):String?=null

@@ -4,12 +4,17 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
+    <uses-permission android:name="android.permission.INTERNET" />
     <uses-feature android:name="android.hardware.sensor.stepcounter" android:required="false" />
     <application
+        android:allowBackup="false"
         android:label="DogWalk"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
-        <service android:name=".WalkTrackingService" android:exported="false" android:process=":widget_reader" android:foregroundServiceType="specialUse">
+        <service android:name=".WalkTrackingService" android:exported="false" android:process=":widget_reader" android:foregroundServiceType="specialUse|location">
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="User-started offline walk stopwatch, home-screen widget progress, and optional step-counter observations until the walk is stopped." />
         </service>
         <provider android:name=".WidgetReaderProvider" android:authorities="${applicationId}.widget" android:exported="false" android:process=":widget_reader" />

@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 import '../../app/providers.dart';
 import '../../domain/services/walk_statistics.dart';
 import '../../shared/widgets/components.dart';
+import 'route_card.dart';
 
 class WalkDetailsPage extends ConsumerWidget {
   const WalkDetailsPage({super.key, required this.id});
@@ -94,6 +95,8 @@ class WalkDetailsPage extends ConsumerWidget {
                   ],
                 ),
               ),
+              if (walk.recordRoute)
+                RouteCard(key: ValueKey(walk.id), walk: walk),
               if (walk.notes.isNotEmpty) ...[
                 const SectionHeading('Впечатления'),
                 Panel(
