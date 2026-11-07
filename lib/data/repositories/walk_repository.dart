@@ -6,13 +6,17 @@ import 'package:uuid/uuid.dart';
 import '../../domain/models/walk.dart';
 import '../../domain/models/place.dart';
 import '../../domain/services/walk_clock.dart';
+import '../../domain/services/walk_achievements.dart';
+import '../../domain/services/walk_statistics.dart';
 import '../database/app_database.dart';
 
 class WalkRepository {
-  WalkRepository(this.db, this.clock, {this.onCommitted});
+  WalkRepository(this.db, this.clock, {this.onCommitted, this.onAchievement});
   final AppDatabase db;
   final ClockSource clock;
   final Future<void> Function()? onCommitted;
+  final Future<bool> Function(WalkAchievement)? onAchievement;
+  bool _deliveringAchievements = false;
   static const _uuid = Uuid();
   String? platformWarning;
   late String deviceId;
@@ -162,6 +166,7 @@ class WalkRepository {
         );
       }
     });
+    await db.transaction(() => _recordAchievements(notify: false));
     await checkpoint();
   }
 
@@ -231,6 +236,49 @@ class WalkRepository {
       platformWarning = null;
     } catch (_) {
       platformWarning = 'Android не включил фоновое сопровождение. Откройте DogWalk; данные прогулки сохранены.';
+    }
+  }
+
+  // Call inside the transaction that saved the walk so a failed save never unlocks a medal.
+  Future<void> _recordAchievements({required bool notify}) async {
+    final values = await settings();
+    final locked = WalkAchievement.catalog
+        .where((goal) => !values.containsKey(goal.settingKey))
+        .toList();
+    if (locked.isEmpty) return;
+    final progress = achievementProgress(
+      WalkStats(await allWalks(), const StatsWindow(null, null)),
+    );
+    for (final goal in locked) {
+      if (progress[goal.metric]! >= goal.target) {
+        await db.customStatement(
+          'INSERT INTO app_settings(key,value) VALUES(?,?)',
+          [goal.settingKey, notify ? 'pending' : 'earned'],
+        );
+      }
+    }
+  }
+
+  Future<void> deliverAchievements() async {
+    final deliver = onAchievement;
+    if (deliver == null || _deliveringAchievements) return;
+    _deliveringAchievements = true;
+    try {
+      while (true) {
+        final values = await settings();
+        final goal = WalkAchievement.catalog
+            .where((goal) => values[goal.settingKey] == 'pending')
+            .firstOrNull;
+        if (goal == null || !await deliver(goal)) return;
+        await db.customStatement(
+          'UPDATE app_settings SET value=? WHERE key=?',
+          ['earned', goal.settingKey],
+        );
+      }
+    } catch (_) {
+      // Android can reject a notification. The committed medal stays available for retry.
+    } finally {
+      _deliveringAchievements = false;
     }
   }
 
@@ -463,8 +511,10 @@ class WalkRepository {
         await _update(key, values);
       }
       await _queue(key, 'upsert', now.wallMs);
+      await _recordAchievements(notify: true);
     });
     await _changed();
+    await deliverAchievements();
     return key;
   }
 
@@ -490,7 +540,9 @@ class WalkRepository {
         .where((w) => w.isCompleted)
         .map((w) => w.toSql())
         .toList();
-    final values = (await settings())..remove('device_id');
+    final values = (await settings())
+      ..remove('device_id')
+      ..removeWhere((key, _) => key.startsWith('achievement.'));
     return const JsonEncoder.withIndent('  ').convert({
       'format': 'dogwalk.history',
       'version': 1,
@@ -594,6 +646,7 @@ class WalkRepository {
         await _queue(entry.id, 'upsert', now.wallMs);
         imported++;
       }
+      if (imported > 0) await _recordAchievements(notify: false);
     });
     await _changed();
     return (imported: imported, skipped: skipped);

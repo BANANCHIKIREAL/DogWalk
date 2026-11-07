@@ -335,10 +335,7 @@ class _ActiveCard extends ConsumerWidget {
           _StepsTile(walk: walk, reading: reading),
           const SizedBox(height: 20),
           if (timer != null) ...[
-            WalkProgress(
-              elapsedMs: timer.elapsedMs,
-              color: place == null ? null : Color(place.colorArgb),
-            ),
+            WalkProgress(elapsedMs: timer.elapsedMs),
             const SizedBox(height: 24),
           ],
           SizedBox(

@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 
 import '../../domain/services/walk_clock.dart';
+import '../../domain/services/walk_achievements.dart';
 
 class AndroidBridge implements ClockSource {
   static const channel = MethodChannel('dogwalk/platform');
@@ -32,6 +33,15 @@ class AndroidBridge implements ClockSource {
       channel.invokeMethod<void>('refreshWidget');
   Future<void> openReleases() async =>
       channel.invokeMethod<void>('openReleases');
+  Future<bool> notifyAchievement(WalkAchievement achievement) async =>
+      await channel.invokeMethod<bool>('notifyAchievement', {
+        'id': achievement.id,
+        'title': achievement.title,
+        'description': achievement.description,
+      }) ??
+      false;
+  Future<void> configureAchievementNotifications() async =>
+      channel.invokeMethod<void>('configureAchievementNotifications');
   Future<bool> pinWidget() async =>
       (await channel.invokeMethod<bool>('pinWidget')) ?? false;
   Future<String?> pendingAction() async =>

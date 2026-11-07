@@ -13,9 +13,12 @@ import android.content.res.Configuration
 import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
 import android.provider.Settings
+import android.graphics.Color
+import android.util.SizeF
 import android.view.View
 import android.widget.RemoteViews
 import java.text.SimpleDateFormat
@@ -53,48 +56,208 @@ object WidgetRenderer {
             }
         }
     }
-    fun update(context:Context, state:WidgetState=read(context)) {
-        val manager=AppWidgetManager.getInstance(context)
-        val ids=manager.getAppWidgetIds(ComponentName(context,DogWalkWidget::class.java))
-        if(ids.isEmpty())return
-        val dark=state.theme=="dark" || state.theme=="system" && context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK==Configuration.UI_MODE_NIGHT_YES
-        val primary=android.graphics.Color.parseColor(if(dark)"#F5F5F7"else"#1D1D1F")
-        val secondary=android.graphics.Color.parseColor(if(dark)"#A1A1A6"else"#86868B")
-        for(id in ids) {
-            val compact=manager.getAppWidgetOptions(id).getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT,320)<280
-            val views=RemoteViews(context.packageName,if(compact)R.layout.dogwalk_widget_compact else R.layout.dogwalk_widget)
-            views.setInt(R.id.widget_root,"setBackgroundResource",if(dark)R.drawable.widget_background_dark else R.drawable.widget_background_light)
-            views.setTextColor(R.id.widget_title,primary);views.setTextColor(R.id.widget_timer,primary)
-            views.setTextColor(R.id.widget_details,secondary)
-            views.setTextViewText(R.id.widget_title,when {state.unavailable->"Откройте DogWalk";state.active->"Сейчас гуляем";state.draft->"Прогулка на паузе";else->"Готовы гулять?"})
-            views.setTextViewText(R.id.widget_details,when {state.unavailable->"Проверим сохранённые данные";state.active->"${state.place} · с ${state.started}"+(if(state.approximate)" · ≈"else "");state.draft->state.place;else->"Немного времени вместе"})
-            views.setViewVisibility(R.id.widget_timer,if(state.active || state.draft)View.VISIBLE else View.GONE)
-            views.setChronometer(R.id.widget_timer,SystemClock.elapsedRealtime()-state.elapsed,null,state.active)
-            views.setProgressBar(R.id.widget_progress,1800,(state.elapsed/1000).coerceIn(0,1800).toInt(),false)
-            views.setTextViewText(R.id.widget_goal,"${state.elapsed/60000} мин  ·  20 минимум / 30 норма")
-            views.setTextColor(R.id.widget_goal,secondary)
-            val snapshot=StepJournal.snapshot(context)
-            val stepCount=if(state.active && snapshot.getString("stepWalkId")==state.id && snapshot.getString("stepToken")==state.token && snapshot.containsKey("steps")) maxOf(snapshot.getLong("steps"),state.steps ?: 0) else state.steps
-            views.setTextViewText(R.id.widget_steps,if(stepCount==null)"Шаги —" else "$stepCount шагов"+(if(state.stepsPartial || snapshot.getBoolean("stepsPartial"))" · частично"else ""))
-            views.setTextColor(R.id.widget_steps,secondary)
-            views.setViewVisibility(R.id.widget_steps,if(state.active || state.draft)View.VISIBLE else View.GONE)
-            if(compact && state.draft) {
-                views.setViewVisibility(R.id.widget_steps,View.GONE)
-                views.setViewVisibility(R.id.widget_title,View.GONE)
+    private enum class WidgetSize(val width: Int, val height: Int) {
+        COMPACT(132, 154), STANDARD(172, 226), LARGE(240, 326), EXPANDED(240, 400)
+    }
+
+    private data class Today(
+        val walks: Int, val minutes: Long, val steps: Long?,
+        val lastWalk: String?, val medals: Int
+    )
+
+    private fun readToday(context: Context): Today? {
+        val path = context.getDatabasePath("dogwalk.sqlite").canonicalFile
+        if (!path.exists()) return Today(0, 0, null, null, 0)
+        val day = SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).format(Date())
+        return try {
+            SQLiteDatabase.openDatabase(path.path, null,
+                SQLiteDatabase.OPEN_READONLY or SQLiteDatabase.NO_LOCALIZED_COLLATORS).use { db ->
+                val lastWalk = db.rawQuery(
+                    """SELECT place_name, duration_ms FROM walks WHERE status='completed'
+                       AND finish_draft=0 AND deleted_at_ms IS NULL ORDER BY started_at_utc_ms DESC LIMIT 1""", null
+                ).use { cursor ->
+                    if (cursor.moveToFirst()) "${cursor.getString(0)} · ${shortDuration(cursor.getLong(1) / 60000)}" else null
+                }
+                val medals = db.rawQuery(
+                    "SELECT COUNT(*) FROM app_settings WHERE key LIKE 'achievement.%' AND value IN ('earned','pending')", null
+                ).use { cursor -> cursor.moveToFirst(); cursor.getInt(0) }
+                db.rawQuery(
+                    """SELECT COUNT(*), COALESCE(SUM(duration_ms), 0), SUM(steps)
+                       FROM walks WHERE local_start_date=? AND status='completed'
+                       AND finish_draft=0 AND deleted_at_ms IS NULL""", arrayOf(day)
+                ).use { cursor ->
+                    cursor.moveToFirst()
+                    Today(cursor.getInt(0), cursor.getLong(1) / 60000,
+                        if (cursor.isNull(2)) null else cursor.getLong(2), lastWalk, medals)
+                }
             }
-            views.setViewVisibility(R.id.widget_save,if(state.draft)View.VISIBLE else View.GONE)
-            val saveIntent=Intent(context,MainActivity::class.java).putExtra("dogwalk_action","finish").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-            views.setOnClickPendingIntent(R.id.widget_save,PendingIntent.getActivity(context,id+20000,saveIntent,PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
-            views.setTextColor(R.id.widget_save,primary)
-            val action=when {state.unavailable->"home";state.active->"finish";state.draft->"resume";else->"start"}
-            views.setTextViewText(R.id.widget_action,when {state.unavailable->"Открыть";state.active->"Завершить";state.draft->"Продолжить";else->"Начать прогулку"})
-            val intent=Intent(context,MainActivity::class.java).putExtra("dogwalk_action",action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-            val pending=PendingIntent.getActivity(context,id,intent,PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-            views.setOnClickPendingIntent(R.id.widget_action,pending)
-            views.setOnClickPendingIntent(R.id.widget_root,PendingIntent.getActivity(context,id+10000,Intent(context,MainActivity::class.java),PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
-            manager.updateAppWidget(id,views)
+        } catch (_: Exception) {
+            null
         }
     }
+
+    fun update(context: Context, state: WidgetState = read(context)) {
+        val manager = AppWidgetManager.getInstance(context)
+        val ids = manager.getAppWidgetIds(ComponentName(context, DogWalkWidget::class.java))
+        if (ids.isEmpty()) return
+
+        val dark = state.theme == "dark" || state.theme == "system" &&
+            (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+        val primary = Color.parseColor(if (dark) "#F5F5F7" else "#1D1D1F")
+        val secondary = Color.parseColor(if (dark) "#A1A1A6" else "#616A64")
+        val accent = Color.parseColor(if (dark) "#AED8AE" else "#38654E")
+        val today by lazy { readToday(context) }
+        val snapshot = StepJournal.snapshot(context)
+        val matchingSteps = state.active && snapshot.getString("stepWalkId") == state.id &&
+            snapshot.getString("stepToken") == state.token
+        val steps = if (matchingSteps && snapshot.containsKey("steps"))
+            maxOf(snapshot.getLong("steps"), state.steps ?: 0) else state.steps
+        val partialSteps = state.stepsPartial || matchingSteps && snapshot.getBoolean("stepsPartial")
+
+        for (id in ids) {
+            fun render(size: WidgetSize): RemoteViews {
+                val compact = size == WidgetSize.COMPACT
+                val expanded = size == WidgetSize.EXPANDED
+                val large = size == WidgetSize.LARGE || expanded
+                val timerVisible = state.active || state.draft
+                val views = RemoteViews(context.packageName,
+                    if (compact) R.layout.dogwalk_widget_compact else R.layout.dogwalk_widget)
+                views.setInt(R.id.widget_root, "setBackgroundResource",
+                    if (dark) R.drawable.widget_background_dark else R.drawable.widget_background_light)
+                views.setTextColor(R.id.widget_title, primary)
+                views.setTextColor(R.id.widget_timer, primary)
+                views.setTextViewText(R.id.widget_title, when {
+                    state.unavailable -> "Откройте DogWalk"
+                    state.active -> "Сейчас гуляем"
+                    state.draft -> "Прогулка на паузе"
+                    else -> "Готовы гулять?"
+                })
+                views.setViewVisibility(R.id.widget_title, if (compact && timerVisible) View.GONE else View.VISIBLE)
+                views.setViewVisibility(R.id.widget_timer, if (timerVisible) View.VISIBLE else View.GONE)
+                views.setChronometer(R.id.widget_timer, SystemClock.elapsedRealtime() - state.elapsed, null, state.active)
+                renderProgress(views, state.elapsed, compact, primary, secondary, accent)
+
+                if (!compact) {
+                    views.setTextColor(R.id.widget_details, secondary)
+                    views.setTextViewText(R.id.widget_details, when {
+                        state.active -> "${state.place} · с ${state.started}" + if (state.approximate) " · ≈" else ""
+                        state.draft -> state.place
+                        state.unavailable -> "Обновите данные в приложении"
+                        else -> "Время на свежем воздухе"
+                    })
+                    views.setViewVisibility(R.id.widget_steps, if (timerVisible) View.VISIBLE else View.GONE)
+                    views.setTextColor(R.id.widget_steps, secondary)
+                    views.setTextViewText(R.id.widget_steps, if (steps == null) "Шаги —"
+                        else "$steps шагов" + if (partialSteps) " · частично" else "")
+                    views.setViewVisibility(R.id.widget_summary, if (large) View.VISIBLE else View.GONE)
+                    views.setViewVisibility(R.id.widget_shortcuts, if (large) View.VISIBLE else View.GONE)
+                    views.setViewVisibility(R.id.widget_spacer, if (large) View.GONE else View.VISIBLE)
+                    if (large) {
+                        val summary = today
+                        views.setTextColor(R.id.widget_today_heading, secondary)
+                        views.setTextColor(R.id.widget_today, primary)
+                        views.setTextViewText(R.id.widget_today_heading,
+                            summary?.steps?.let { "Сегодня · $it шагов" } ?: "Сегодня")
+                        views.setTextViewText(R.id.widget_today, if (summary == null) "Откройте итоги"
+                            else "Прогулок: ${summary.walks} · ${shortDuration(summary.minutes)}")
+                        val dashboard = expanded && summary != null
+                        views.setViewVisibility(R.id.widget_today, if (dashboard) View.GONE else View.VISIBLE)
+                        views.setViewVisibility(R.id.widget_dashboard, if (dashboard) View.VISIBLE else View.GONE)
+                        if (dashboard && summary != null) {
+                            views.setTextViewText(R.id.widget_today_count, summary.walks.toString())
+                            views.setTextViewText(R.id.widget_today_time, shortDuration(summary.minutes))
+                            views.setTextViewText(R.id.widget_last_walk, summary.lastWalk ?: "Ещё нет записей")
+                            for (view in listOf(R.id.widget_today_count, R.id.widget_today_time, R.id.widget_last_walk)) {
+                                views.setTextColor(view, primary)
+                            }
+                            for (view in listOf(R.id.widget_today_count_label, R.id.widget_today_time_label, R.id.widget_last_heading)) {
+                                views.setTextColor(view, secondary)
+                            }
+                        }
+                        views.setTextColor(R.id.widget_statistics, primary)
+                        views.setTextColor(R.id.widget_achievements, primary)
+                        views.setTextViewText(R.id.widget_achievements,
+                            if (summary != null && summary.medals > 0) "Награды · ${summary.medals}" else "Достижения")
+                        views.setOnClickPendingIntent(R.id.widget_statistics, open(context, id, "stats", "statistics"))
+                        views.setOnClickPendingIntent(R.id.widget_achievements, open(context, id, "badges", "achievements"))
+                    }
+                }
+                val (action, label) = when {
+                    state.unavailable -> "home" to "Открыть"
+                    state.active -> "finish" to "Завершить"
+                    state.draft -> "resume" to if (compact) "Дальше" else "Продолжить"
+                    else -> "start" to if (compact) "Начать" else "Начать прогулку"
+                }
+                views.setTextViewText(R.id.widget_action, label)
+                views.setOnClickPendingIntent(R.id.widget_action, open(context, id, "main", action))
+                views.setViewVisibility(R.id.widget_save, if (state.draft) View.VISIBLE else View.GONE)
+                views.setTextColor(R.id.widget_save, primary)
+                views.setOnClickPendingIntent(R.id.widget_save, open(context, id, "save", "finish"))
+                views.setOnClickPendingIntent(R.id.widget_root, open(context, id, "root", "home"))
+                return views
+            }
+
+            val options = manager.getAppWidgetOptions(id)
+            val views = if (Build.VERSION.SDK_INT >= 31 && hasResponsiveSizes(options)) {
+                RemoteViews(WidgetSize.entries.associate { size ->
+                    SizeF(size.width.toFloat(), size.height.toFloat()) to render(size)
+                })
+            } else {
+                val minWidth = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 132)
+                val minHeight = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 154)
+                val maxWidth = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, minWidth)
+                val maxHeight = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, minHeight)
+                val portrait = sizeFor(minWidth, maxHeight)
+                val landscape = sizeFor(maxWidth, minHeight)
+                if (portrait == landscape) render(portrait) else RemoteViews(render(landscape), render(portrait))
+            }
+            manager.updateAppWidget(id, views)
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun hasResponsiveSizes(options: Bundle): Boolean =
+        !options.getParcelableArrayList<SizeF>(AppWidgetManager.OPTION_APPWIDGET_SIZES).isNullOrEmpty()
+
+    private fun sizeFor(width: Int, height: Int): WidgetSize =
+        WidgetSize.entries.lastOrNull { width >= it.width && height >= it.height } ?: WidgetSize.COMPACT
+
+    private fun shortDuration(minutes: Long): String =
+        if (minutes < 60) "$minutes мин" else "${minutes / 60} ч ${minutes % 60} мин"
+
+    private fun renderProgress(views: RemoteViews, elapsed: Long, compact: Boolean, primary: Int, secondary: Int, accent: Int) {
+        val seconds = (elapsed / 1000).coerceAtLeast(0)
+        val minimum = 20 * 60
+        val normal = 30 * 60
+        val minimumReached = seconds >= minimum
+        val normalReached = seconds >= normal
+        views.setProgressBar(R.id.widget_progress_first, minimum, seconds.coerceAtMost(minimum.toLong()).toInt(), false)
+        views.setProgressBar(R.id.widget_progress_second, normal - minimum,
+            (seconds - minimum).coerceIn(0, (normal - minimum).toLong()).toInt(), false)
+        views.setTextViewText(R.id.widget_progress_minutes, "${seconds / 60} мин")
+        views.setTextViewText(R.id.widget_goal, when {
+            normalReached -> if (compact) "Норма ✓" else "Норма достигнута"
+            minimumReached -> if (compact) "Минимум ✓" else "Минимум достигнут"
+            else -> "До минимума"
+        })
+        views.setTextViewText(R.id.widget_goal_minimum, if (compact) "20 мин" else "20 мин\nМинимум")
+        views.setTextViewText(R.id.widget_goal_normal, if (compact) "30 мин" else "30 мин\nНорма")
+        views.setTextColor(R.id.widget_progress_minutes, primary)
+        views.setTextColor(R.id.widget_goal, accent)
+        views.setTextColor(R.id.widget_goal_zero, secondary)
+        views.setTextColor(R.id.widget_goal_minimum, if (minimumReached) accent else secondary)
+        views.setTextColor(R.id.widget_goal_normal, if (normalReached) accent else secondary)
+    }
+
+    private fun open(context: Context, widgetId: Int, slot: String, action: String): PendingIntent {
+        val intent = Intent(context, MainActivity::class.java)
+            .setAction("${context.packageName}.widget.$slot")
+            .putExtra("dogwalk_action", action)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        return PendingIntent.getActivity(context, widgetId, intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+    }
+
 }
 
 class DogWalkWidget:AppWidgetProvider() {

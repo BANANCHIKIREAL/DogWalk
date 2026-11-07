@@ -57,6 +57,33 @@ class MainActivity:FlutterActivity() {
                         startActivity(Intent(Intent.ACTION_VIEW,Uri.parse("https://github.com/BANANCHIKIREAL/DogWalk/releases")))
                         result.success(null)
                     }
+                    "notifyAchievement" -> result.success(AchievementNotifications.post(
+                        this, requireNotNull(call.argument<String>("id")),
+                        requireNotNull(call.argument<String>("title")),
+                        requireNotNull(call.argument<String>("description"))
+                    ))
+                    "configureAchievementNotifications" -> {
+                        AchievementNotifications.manager(this)
+                        val prefs = getPreferences(MODE_PRIVATE)
+                        if (Build.VERSION.SDK_INT >= 33 &&
+                            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED &&
+                            (!prefs.getBoolean("asked_achievements", false) || shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS))) {
+                            check(permissionResult == null) { "Запрос разрешения уже открыт" }
+                            prefs.edit().putBoolean("asked_achievements", true).apply()
+                            permissionResult = result
+                            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 704)
+                        } else {
+                            val settings = if (Build.VERSION.SDK_INT >= 26) {
+                                Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+                                    .putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+                                    .putExtra(Settings.EXTRA_CHANNEL_ID, AchievementNotifications.CHANNEL)
+                            } else {
+                                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))
+                            }
+                            startActivity(settings)
+                            result.success(null)
+                        }
+                    }
                     "pendingAction" -> {result.success(pendingAction);pendingAction=null}
                     "pinWidget" -> {
                         val manager=AppWidgetManager.getInstance(this)
@@ -89,6 +116,7 @@ class MainActivity:FlutterActivity() {
     }
     override fun onRequestPermissionsResult(requestCode:Int,permissions:Array<out String>,grantResults:IntArray) {
         super.onRequestPermissionsResult(requestCode,permissions,grantResults)
+        if (requestCode == 704) { permissionResult?.success(null); permissionResult = null }
         if(requestCode==703) { permissionResult?.success(stepStatus());permissionResult=null
             contentResolver.call(Uri.parse("content://$packageName.widget"),"update",null,null)
         }

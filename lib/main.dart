@@ -22,6 +22,7 @@ Future<void> main() async {
       database,
       bridge,
       onCommitted: bridge.refreshWidget,
+      onAchievement: bridge.notifyAchievement,
     );
     await repository.initialize();
     LicenseRegistry.addLicense(() async* {

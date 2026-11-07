@@ -1,11 +1,69 @@
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/widget_root" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:padding="16dp" android:background="@drawable/widget_background_light">
-    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="DOGWALK" android:textSize="12sp" android:textColor="#718C79" android:letterSpacing="0.12" android:textStyle="bold" />
-    <TextView android:id="@+id/widget_title" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:text="Готовы гулять?" android:textColor="#1D1D1F" android:textSize="21sp" android:textStyle="bold" />
-    <Chronometer android:id="@+id/widget_timer" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:textSize="36sp" android:textColor="#1D1D1F" android:fontFamily="sans-serif-light" android:visibility="gone" />
-    <TextView android:id="@+id/widget_details" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:text="Немного времени вместе" android:textSize="12sp" android:maxLines="2" android:ellipsize="end" android:textColor="#86868B" />
-    <TextView android:id="@+id/widget_steps" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:text="Шаги —" android:textSize="12sp" />
-    <ProgressBar android:id="@+id/widget_progress" style="?android:attr/progressBarStyleHorizontal" android:layout_width="match_parent" android:layout_height="8dp" android:layout_marginTop="12dp" android:max="1800" android:progress="0" android:progressTint="#718C79" android:progressBackgroundTint="#E5E5EA" />
-    <TextView android:id="@+id/widget_goal" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="5dp" android:text="0 мин · 20 минимум / 30 норма" android:textSize="11sp" android:maxLines="1" android:ellipsize="end" />
-    <TextView android:id="@+id/widget_action" android:layout_width="match_parent" android:layout_height="48dp" android:layout_marginTop="14dp" android:gravity="center" android:text="Начать прогулку" android:textSize="14sp" android:textStyle="bold" android:textColor="#FFFFFF" android:background="@drawable/widget_button" />
-    <TextView android:id="@+id/widget_save" android:layout_width="match_parent" android:layout_height="36dp" android:gravity="center" android:text="Сохранить результат" android:textSize="12sp" android:visibility="gone" />
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/widget_root"
+    android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical"
+    android:padding="12dp" android:background="@drawable/widget_background_light">
+    <TextView android:id="@+id/widget_title" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:text="DogWalk" android:textSize="17sp" android:textStyle="bold" android:maxLines="1"
+        android:ellipsize="end" android:includeFontPadding="false" />
+    <Chronometer android:id="@+id/widget_timer" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_marginTop="3dp" android:textSize="32sp" android:fontFamily="sans-serif-light"
+        android:includeFontPadding="false" android:visibility="gone" />
+    <TextView android:id="@+id/widget_details" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_marginTop="3dp" android:textSize="12sp" android:maxLines="1" android:ellipsize="end"
+        android:includeFontPadding="false" />
+    <TextView android:id="@+id/widget_steps" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_marginTop="3dp" android:textSize="12sp" android:maxLines="1" android:ellipsize="end"
+        android:includeFontPadding="false" android:visibility="gone" />
+    <include layout="@layout/dogwalk_widget_progress" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:layout_marginTop="9dp" />
+    <LinearLayout android:id="@+id/widget_summary" android:layout_width="match_parent" android:layout_height="0dp"
+        android:layout_weight="1" android:layout_marginTop="8dp" android:orientation="vertical" android:gravity="center_vertical"
+        android:paddingHorizontal="10dp" android:background="@drawable/widget_chip" android:visibility="gone">
+        <TextView android:id="@+id/widget_today_heading" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:text="Сегодня" android:textSize="11sp" android:includeFontPadding="false" />
+        <TextView android:id="@+id/widget_today" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="4dp" android:textSize="16sp" android:textStyle="bold" android:maxLines="1"
+            android:ellipsize="end" android:includeFontPadding="false" />
+        <LinearLayout android:id="@+id/widget_dashboard" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="8dp" android:orientation="vertical" android:visibility="gone">
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content">
+                <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+                    android:orientation="vertical">
+                    <TextView android:id="@+id/widget_today_count" android:layout_width="match_parent" android:layout_height="wrap_content"
+                        android:textSize="25sp" android:textStyle="bold" android:includeFontPadding="false" android:maxLines="1" />
+                    <TextView android:id="@+id/widget_today_count_label" android:layout_width="match_parent" android:layout_height="wrap_content"
+                        android:text="Прогулок" android:textSize="11sp" android:includeFontPadding="false" />
+                </LinearLayout>
+                <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+                    android:orientation="vertical">
+                    <TextView android:id="@+id/widget_today_time" android:layout_width="match_parent" android:layout_height="wrap_content"
+                        android:textSize="25sp" android:textStyle="bold" android:includeFontPadding="false" android:maxLines="1" />
+                    <TextView android:id="@+id/widget_today_time_label" android:layout_width="match_parent" android:layout_height="wrap_content"
+                        android:text="Вместе" android:textSize="11sp" android:includeFontPadding="false" />
+                </LinearLayout>
+            </LinearLayout>
+            <TextView android:id="@+id/widget_last_heading" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_marginTop="16dp" android:text="Последняя прогулка" android:textSize="11sp"
+                android:includeFontPadding="false" />
+            <TextView android:id="@+id/widget_last_walk" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_marginTop="4dp" android:textSize="14sp" android:textStyle="bold" android:maxLines="2"
+                android:ellipsize="end" android:includeFontPadding="false" />
+        </LinearLayout>
+    </LinearLayout>
+    <LinearLayout android:id="@+id/widget_spacer" android:layout_width="1dp" android:layout_height="0dp" android:layout_weight="1" />
+    <LinearLayout android:id="@+id/widget_shortcuts" android:layout_width="match_parent" android:layout_height="34dp"
+        android:layout_marginTop="7dp" android:visibility="gone">
+        <TextView android:id="@+id/widget_statistics" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent"
+            android:gravity="center" android:text="Итоги" android:textSize="12sp" android:background="@drawable/widget_chip" />
+        <TextView android:id="@+id/widget_achievements" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent"
+            android:layout_marginStart="6dp" android:gravity="center" android:text="Достижения" android:textSize="12sp"
+            android:background="@drawable/widget_chip" />
+    </LinearLayout>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="44dp" android:layout_marginTop="7dp">
+        <TextView android:id="@+id/widget_action" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent"
+            android:gravity="center" android:text="Начать прогулку" android:textSize="13sp" android:textStyle="bold"
+            android:textColor="#FFFFFF" android:background="@drawable/widget_button" />
+        <TextView android:id="@+id/widget_save" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent"
+            android:layout_marginStart="6dp" android:gravity="center" android:text="Сохранить" android:textSize="12sp"
+            android:background="@drawable/widget_chip" android:visibility="gone" />
+    </LinearLayout>
 </LinearLayout>
