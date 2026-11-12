@@ -17,7 +17,6 @@ import android.os.SystemClock
 object WalkMilestones {
     const val ACTIVE_CHANNEL = "walk_status"
     const val NORMAL_MINUTES = 30
-    const val NOTIFICATION_GROUP = "active_walk"
     private const val MINIMUM_CHANNEL = "walk_minimum"
     private const val NORMAL_CHANNEL = "walk_normal"
     private data class Scheduled(val walkId: String, val at: Long, val exact: Boolean)
@@ -111,12 +110,15 @@ object WalkMilestones {
         val open = PendingIntent.getActivity(context, 40011, Intent(context, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
         val builder = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(context, channel)
             else Notification.Builder(context).setSound(sound(context, normal)).setPriority(Notification.PRIORITY_HIGH)
+        if (Build.VERSION.SDK_INT >= 36) {
+            // Android 16 can silence an alert it adds to an automatic group at posting time.
+            builder.setGroup("walk_goal_alerts")
+        }
         val title = if (normal) "Норма прогулки достигнута" else "Минимум прогулки достигнут"
         val minutes = if (normal) NORMAL_MINUTES else state.minimumMinutes
         val notification = builder.setSmallIcon(R.drawable.ic_walk_notification)
             .setContentTitle(title).setContentText("$minutes мин прогулки")
             .setCategory(Notification.CATEGORY_REMINDER).setVisibility(Notification.VISIBILITY_PUBLIC)
-            .setGroup(NOTIFICATION_GROUP)
             .setContentIntent(open).setAutoCancel(true).setOnlyAlertOnce(true).build()
         try {
             manager.notify(state.id, if (normal) 46 else 45, notification)

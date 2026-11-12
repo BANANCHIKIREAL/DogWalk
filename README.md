@@ -1,6 +1,6 @@
 # DogWalk для Android
 
-Текущая сборка 0.6.0. [APK и описание версий в GitHub Releases](https://github.com/BANANCHIKIREAL/DogWalk/releases).
+Текущая сборка 0.6.1. [APK и описание версий в GitHub Releases](https://github.com/BANANCHIKIREAL/DogWalk/releases).
 Репозиторий закрытый: для скачивания нужен вход в GitHub с доступом к нему.
 
 В 0.4.0 добавлены коллекция наград, уведомления после сохранения прогулки
