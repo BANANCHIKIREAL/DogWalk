@@ -17,6 +17,7 @@ import android.os.SystemClock
 object WalkMilestones {
     const val ACTIVE_CHANNEL = "walk_status"
     const val NORMAL_MINUTES = 30
+    const val NOTIFICATION_GROUP = "active_walk"
     private const val MINIMUM_CHANNEL = "walk_minimum"
     private const val NORMAL_CHANNEL = "walk_normal"
     private data class Scheduled(val walkId: String, val at: Long, val exact: Boolean)
@@ -115,6 +116,7 @@ object WalkMilestones {
         val notification = builder.setSmallIcon(R.drawable.ic_walk_notification)
             .setContentTitle(title).setContentText("$minutes мин прогулки")
             .setCategory(Notification.CATEGORY_REMINDER).setVisibility(Notification.VISIBILITY_PUBLIC)
+            .setGroup(NOTIFICATION_GROUP)
             .setContentIntent(open).setAutoCancel(true).setOnlyAlertOnce(true).build()
         try {
             manager.notify(state.id, if (normal) 46 else 45, notification)

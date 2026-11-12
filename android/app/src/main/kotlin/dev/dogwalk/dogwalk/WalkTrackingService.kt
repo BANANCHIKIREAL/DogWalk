@@ -130,6 +130,7 @@ class WalkTrackingService : Service(), SensorEventListener {
             .setProgress(WalkMilestones.NORMAL_MINUTES * 60, seconds, false)
             .setWhen(System.currentTimeMillis() - state.elapsed).setUsesChronometer(true)
             .setVisibility(Notification.VISIBILITY_PUBLIC).setCategory(Notification.CATEGORY_STATUS)
+            .setGroup(WalkMilestones.NOTIFICATION_GROUP).setGroupSummary(true)
             .setOngoing(true).setOnlyAlertOnce(true).setContentIntent(open)
             .addAction(Notification.Action.Builder(null, "Остановить", stop).build()).build()
     }
