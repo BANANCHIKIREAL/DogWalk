@@ -2,7 +2,6 @@ package dev.dogwalk.dogwalk
 
 import android.Manifest
 import android.app.Notification
-import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
@@ -37,6 +36,7 @@ class WalkTrackingService : Service(), SensorEventListener {
             val state = WidgetRenderer.read(this@WalkTrackingService)
             // A transient read failure must not discard sensor observations or stop tracking.
             if (state.unavailable) { handler.postDelayed(this, 15000); return }
+            WalkMilestones.update(this@WalkTrackingService, state)
             if (!state.active) { stopSelf(); return }
             attach(state)
             routes.update(state, locationForeground)
@@ -54,8 +54,7 @@ class WalkTrackingService : Service(), SensorEventListener {
         super.onCreate()
         sensors = getSystemService(SensorManager::class.java)
         routes = RouteRecorder(this)
-        if (Build.VERSION.SDK_INT >= 26) getSystemService(NotificationManager::class.java)
-            .createNotificationChannel(NotificationChannel("walk", "Активная прогулка", NotificationManager.IMPORTANCE_LOW))
+        WalkMilestones.ensureChannels(this)
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(screen, IntentFilter(Intent.ACTION_SCREEN_ON), RECEIVER_NOT_EXPORTED)
         else registerReceiver(screen, IntentFilter(Intent.ACTION_SCREEN_ON))
     }
@@ -124,16 +123,20 @@ class WalkTrackingService : Service(), SensorEventListener {
     private fun notification(state: WidgetState): Notification {
         val open = PendingIntent.getActivity(this, 40001, Intent(this, MainActivity::class.java), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val stop = PendingIntent.getActivity(this, 40002, Intent(this, MainActivity::class.java).putExtra("dogwalk_action", "finish"), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        val builder = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, "walk") else Notification.Builder(this)
-        return builder.setSmallIcon(R.drawable.ic_walk_notification).setContentTitle("Гуляем · ${state.place}")
-            .setContentText("${state.elapsed / 60000} мин · 20 минимум / 30 норма")
+        val builder = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, WalkMilestones.ACTIVE_CHANNEL) else Notification.Builder(this)
+        val seconds = (state.elapsed / 1000).coerceIn(0, WalkMilestones.NORMAL_MINUTES * 60L).toInt()
+        return builder.setSmallIcon(R.drawable.ic_walk_notification).setContentTitle("Идёт прогулка")
+            .setContentText("Минимум ${state.minimumMinutes} мин · норма ${WalkMilestones.NORMAL_MINUTES} мин")
+            .setProgress(WalkMilestones.NORMAL_MINUTES * 60, seconds, false)
             .setWhen(System.currentTimeMillis() - state.elapsed).setUsesChronometer(true)
+            .setVisibility(Notification.VISIBILITY_PUBLIC).setCategory(Notification.CATEGORY_STATUS)
             .setOngoing(true).setOnlyAlertOnce(true).setContentIntent(open)
             .addAction(Notification.Action.Builder(null, "Остановить", stop).build()).build()
     }
     companion object {
         fun sync(context: Context, state: WidgetState, visible: Boolean = false): Boolean {
             if (state.unavailable) return false
+            WalkMilestones.update(context, state)
             val intent = Intent(context, WalkTrackingService::class.java).putExtra("visible", visible)
             if (!state.active) { context.stopService(intent); return true }
             return try {

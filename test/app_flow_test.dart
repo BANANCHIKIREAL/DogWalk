@@ -41,6 +41,7 @@ void main() {
       tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
         const MethodChannel('dogwalk/platform'),
         (call) async {
+          if (call.method == 'isGpsEnabled') return false;
           if (call.method == 'clock') {
             return {
               'wallMs': clock.wall,
@@ -66,6 +67,14 @@ void main() {
       await tester.tap(find.text('Начать прогулку'));
       await tester.pumpAndSettle();
       expect(find.text('Куда идём?'), findsOneWidget);
+      final routeToggle = find.text('Записать маршрут');
+      await tester.ensureVisible(routeToggle);
+      await tester.tap(routeToggle);
+      await tester.pumpAndSettle();
+      expect(find.text('Геолокация выключена'), findsOneWidget);
+      expect(await repo.active(), isNull);
+      await tester.tap(find.text('Без маршрута'));
+      await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextFormField).first, 'Сосновый парк');
       await tester.ensureVisible(
         find.widgetWithText(FilledButton, 'Начать прогулку').last,
@@ -75,6 +84,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text('Сейчас гуляем'), findsOneWidget);
+      final originalStart = (await repo.active())!.startedAtUtcMs;
       clock.wall += 65000;
       clock.mono += 65000;
       await tester.ensureVisible(find.text('Завершить прогулку'));
@@ -100,6 +110,20 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Завершить прогулку'));
       await tester.pumpAndSettle();
+      final durationButton = find.text('Уточнить длительность');
+      await tester.ensureVisible(durationButton);
+      await tester.tap(durationButton);
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'Минуты'),
+        '21',
+      );
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'Секунды'),
+        '0',
+      );
+      await tester.tap(find.text('Применить'));
+      await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextFormField).first, 'Парк у озера');
       final noteField = find.widgetWithText(TextFormField, 'Комментарий');
       await tester.scrollUntilVisible(
@@ -120,7 +144,10 @@ void main() {
       expect(find.text('Парк у озера'), findsOneWidget);
       final walks = await repo.allWalks();
       expect(walks.length, 1);
-      expect(walks.single.durationMs, 80000);
+      const correctedDuration = 21 * Duration.millisecondsPerMinute;
+      expect(walks.single.durationMs, correctedDuration);
+      expect(walks.single.startedAtUtcMs, originalStart);
+      expect(walks.single.endedAtUtcMs, originalStart + correctedDuration);
       expect(walks.single.isCompleted, isTrue);
       await tester.tap(find.byType(BackButton));
       await tester.pumpAndSettle();

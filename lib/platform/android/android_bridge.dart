@@ -34,6 +34,14 @@ class AndroidBridge implements ClockSource {
       (await channel.invokeMethod<String>('enableSteps')) ?? 'unavailable';
   Future<String> enableRoute() async =>
       (await channel.invokeMethod<String>('enableRoute')) ?? 'permission';
+  Future<bool> isGpsEnabled() async =>
+      await channel.invokeMethod<bool>('isGpsEnabled') ?? false;
+  Future<void> openLocationSettings() =>
+      channel.invokeMethod<void>('openLocationSettings');
+  Future<void> openWalkNotificationSettings() =>
+      channel.invokeMethod<void>('openWalkNotificationSettings');
+  Future<bool> openExactAlarmSettings() async =>
+      await channel.invokeMethod<bool>('openExactAlarmSettings') ?? false;
   Future<void> openMapAttribution() async =>
       channel.invokeMethod<void>('openMapAttribution');
   Future<void> refreshWidget() async =>

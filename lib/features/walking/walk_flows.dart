@@ -80,6 +80,7 @@ class _StartSheetState extends ConsumerState<_StartSheet> {
   late String type;
   bool busy = false;
   bool recordRoute = false;
+  bool checkingGps = false;
   String? selectedPlaceId;
   @override
   void initState() {
@@ -113,20 +114,23 @@ class _StartSheetState extends ConsumerState<_StartSheet> {
   }
 
   Future<void> start() async {
-    if (!form.currentState!.validate() || busy) return;
+    if (busy || checkingGps || !form.currentState!.validate()) return;
     setState(() => busy = true);
     try {
       final bridge = ref.read(bridgeProvider);
       if (recordRoute) {
         final permission = await bridge.enableRoute();
         if (!mounted) return;
+        if (permission == 'gps_off') {
+          await promptForGps();
+          if (mounted) setState(() => busy = false);
+          return;
+        }
         if (permission != 'enabled') {
           setState(() => busy = false);
           showMessage(
             context,
-            permission == 'gps_off'
-                ? 'Включи геолокацию или начни прогулку без маршрута'
-                : 'Разреши точную геопозицию или выключи запись маршрута',
+            'Разреши точную геопозицию или выключи запись маршрута',
           );
           return;
         }
@@ -150,14 +154,51 @@ class _StartSheetState extends ConsumerState<_StartSheet> {
     }
   }
 
+  Future<void> toggleRoute(bool enabled) async {
+    setState(() {
+      recordRoute = enabled;
+      checkingGps = enabled;
+    });
+    if (!enabled) return;
+    try {
+      final available = await ref.read(bridgeProvider).isGpsEnabled();
+      if (mounted && !available) await promptForGps();
+    } catch (error) {
+      if (mounted) showMessage(context, readableError(error));
+    } finally {
+      if (mounted) setState(() => checkingGps = false);
+    }
+  }
+
+  Future<void> promptForGps() async {
+    final action = await showDialog<String>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        title: const Text('Геолокация выключена'),
+        content: const Text(
+          'Включи геолокацию в настройках Android, чтобы записать маршрут.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialog, 'without'),
+            child: const Text('Без маршрута'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialog, 'settings'),
+            child: const Text('Открыть настройки'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted) return;
+    if (action == 'settings') {
+      await ref.read(bridgeProvider).openLocationSettings();
+    }
+    if (action == 'without') setState(() => recordRoute = false);
+  }
+
   @override
   Widget build(BuildContext context) {
-    final recent = (ref.watch(walksProvider).asData?.value ?? [])
-        .map((w) => w.placeName)
-        .where((p) => p.isNotEmpty)
-        .toSet()
-        .take(5)
-        .toList();
     return Padding(
       padding: EdgeInsets.fromLTRB(
         24,
@@ -217,24 +258,6 @@ class _StartSheetState extends ConsumerState<_StartSheet> {
                   place.text = p.name;
                 }),
               ),
-              if (recent.isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.only(top: 10),
-                  child: Wrap(
-                    spacing: 8,
-                    children: recent
-                        .map(
-                          (p) => ActionChip(
-                            label: Text(p),
-                            onPressed: () => setState(() {
-                              selectedPlaceId = null;
-                              place.text = p;
-                            }),
-                          ),
-                        )
-                        .toList(),
-                  ),
-                ),
               const SizedBox(height: 20),
               DropdownButtonFormField<String>(
                 initialValue: type,
@@ -253,15 +276,13 @@ class _StartSheetState extends ConsumerState<_StartSheet> {
                 title: const Text('Записать маршрут'),
                 subtitle: const Text('GPS во время этой прогулки'),
                 value: recordRoute,
-                onChanged: busy
-                    ? null
-                    : (value) => setState(() => recordRoute = value),
+                onChanged: busy || checkingGps ? null : toggleRoute,
               ),
               const SizedBox(height: 12),
               SizedBox(
                 width: double.infinity,
                 child: FilledButton.icon(
-                  onPressed: busy ? null : start,
+                  onPressed: busy || checkingGps ? null : start,
                   icon: busy
                       ? const SizedBox(
                           width: 18,

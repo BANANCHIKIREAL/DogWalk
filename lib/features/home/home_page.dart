@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 import '../../app/providers.dart';
 import '../../domain/models/walk.dart';
 import '../../domain/services/walk_clock.dart';
+import '../../domain/services/walk_goal.dart';
 import '../../domain/services/walk_statistics.dart';
 import '../../shared/widgets/components.dart';
 import '../walking/walk_flows.dart';
@@ -339,7 +340,7 @@ class _ActiveCard extends ConsumerWidget {
           ],
           const SizedBox(height: 20),
           if (timer != null) ...[
-            WalkProgress(elapsedMs: timer.elapsedMs),
+            WalkProgress(goal: WalkGoal.forWalk(walk, timer.elapsedMs)),
             const SizedBox(height: 24),
           ],
           SizedBox(

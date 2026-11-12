@@ -24,10 +24,9 @@ class _WalkEditorState extends ConsumerState<WalkEditorPage> {
   DateTime start = DateTime.now(), end = DateTime.now();
   String type = 'other', timezoneId = '';
   int durationMs = 0;
-  bool loaded = false,
-      busy = false,
-      timesChanged = false,
-      durationChanged = false;
+  bool loaded = false, busy = false, timesChanged = false;
+  bool fixedOffsets = false;
+  int startOffset = 0, endOffset = 0;
   String? error;
   @override
   void initState() {
@@ -44,9 +43,18 @@ class _WalkEditorState extends ConsumerState<WalkEditorPage> {
         if (original == null) throw StateError('Прогулка не найдена');
         if (original!.isActive) throw StateError('Сначала завершите прогулку');
         final w = original!;
-        final a = w.localStart, b = w.localEnd!;
-        start = DateTime(a.year, a.month, a.day, a.hour, a.minute, a.second);
-        end = DateTime(b.year, b.month, b.day, b.hour, b.minute, b.second);
+        final localStart = DateTime.fromMillisecondsSinceEpoch(
+          w.startedAtUtcMs,
+        );
+        final localEnd = DateTime.fromMillisecondsSinceEpoch(w.endedAtUtcMs!);
+        startOffset = w.startOffsetMinutes;
+        endOffset = w.endOffsetMinutes;
+        fixedOffsets =
+            w.timezoneId != timezoneId ||
+            localStart.timeZoneOffset.inMinutes != startOffset ||
+            localEnd.timeZoneOffset.inMinutes != endOffset;
+        start = fixedOffsets ? w.localStart : localStart;
+        end = fixedOffsets ? w.localEnd! : localEnd;
         durationMs = w.durationMs;
         type = w.walkType;
         place.text = w.placeName;
@@ -86,7 +94,7 @@ class _WalkEditorState extends ConsumerState<WalkEditorPage> {
     if (date == null || !mounted) return;
     setTime(
       isStart,
-      DateTime(
+      civilTime(
         date.year,
         date.month,
         date.day,
@@ -110,15 +118,32 @@ class _WalkEditorState extends ConsumerState<WalkEditorPage> {
     if (picked == null || !mounted) return;
     setTime(
       isStart,
-      DateTime(
+      civilTime(
         current.year,
         current.month,
         current.day,
         picked.hour,
         picked.minute,
+        0,
       ),
     );
   }
+
+  DateTime civilTime(
+    int year,
+    int month,
+    int day,
+    int hour,
+    int minute,
+    int second,
+  ) => fixedOffsets
+      ? DateTime.utc(year, month, day, hour, minute, second)
+      : DateTime(year, month, day, hour, minute, second);
+
+  int get startInstant =>
+      start.millisecondsSinceEpoch - (fixedOffsets ? startOffset * 60000 : 0);
+  int get endInstant =>
+      end.millisecondsSinceEpoch - (fixedOffsets ? endOffset * 60000 : 0);
 
   void setTime(bool isStart, DateTime value) {
     setState(() {
@@ -128,14 +153,17 @@ class _WalkEditorState extends ConsumerState<WalkEditorPage> {
         end = value;
       }
       timesChanged = true;
-      if (!durationChanged) durationMs = end.difference(start).inMilliseconds;
+      durationMs = endInstant - startInstant;
     });
   }
 
   Future<void> editDuration() async {
-    final hours = TextEditingController(text: '${durationMs ~/ 3600000}');
-    final minutes = TextEditingController(text: '${durationMs ~/ 60000 % 60}');
-    final seconds = TextEditingController(text: '${durationMs ~/ 1000 % 60}');
+    final parts = [
+      durationMs ~/ 3600000,
+      durationMs ~/ 60000 % 60,
+      durationMs ~/ 1000 % 60,
+    ];
+    const labels = ['Часы', 'Минуты', 'Секунды'];
     final key = GlobalKey<FormState>();
     final result = await showDialog<int>(
       context: context,
@@ -145,21 +173,20 @@ class _WalkEditorState extends ConsumerState<WalkEditorPage> {
           key: key,
           child: Row(
             children: [
-              for (final item in [
-                (hours, 'Часы', 9999),
-                (minutes, 'Минуты', 59),
-                (seconds, 'Секунды', 59),
-              ])
+              for (var index = 0; index < parts.length; index++)
                 Expanded(
                   child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 3),
                     child: TextFormField(
-                      controller: item.$1,
+                      initialValue: '${parts[index]}',
                       keyboardType: TextInputType.number,
-                      decoration: InputDecoration(labelText: item.$2),
+                      decoration: InputDecoration(labelText: labels[index]),
+                      onSaved: (value) => parts[index] = int.parse(value!),
                       validator: (value) {
                         final n = int.tryParse(value ?? '');
-                        return n == null || n < 0 || n > item.$3
+                        return n == null ||
+                                n < 0 ||
+                                n > (index == 0 ? 9999 : 59)
                             ? 'Проверьте'
                             : null;
                       },
@@ -177,12 +204,10 @@ class _WalkEditorState extends ConsumerState<WalkEditorPage> {
           FilledButton(
             onPressed: () {
               if (key.currentState!.validate()) {
+                key.currentState!.save();
                 Navigator.pop(
                   context,
-                  (int.parse(hours.text) * 3600 +
-                          int.parse(minutes.text) * 60 +
-                          int.parse(seconds.text)) *
-                      1000,
+                  (parts[0] * 3600 + parts[1] * 60 + parts[2]) * 1000,
                 );
               }
             },
@@ -191,20 +216,23 @@ class _WalkEditorState extends ConsumerState<WalkEditorPage> {
         ],
       ),
     );
-    hours.dispose();
-    minutes.dispose();
-    seconds.dispose();
     if (result != null && mounted) {
       setState(() {
         durationMs = result;
-        durationChanged = true;
+        timesChanged = true;
+        // A duration correction keeps the recorded start and moves the end.
+        endOffset = startOffset;
+        end = DateTime.fromMillisecondsSinceEpoch(
+          startInstant + result + (fixedOffsets ? endOffset * 60000 : 0),
+          isUtc: fixedOffsets,
+        );
       });
     }
   }
 
   Future<void> save({bool resuming = false}) async {
     if (busy || !form.currentState!.validate()) return;
-    if ((timesChanged && end.isBefore(start)) || durationMs < 0) {
+    if (durationMs < 0) {
       showMessage(
         context,
         'Время завершения должно быть позже начала. Проверьте также дату.',
@@ -217,28 +245,26 @@ class _WalkEditorState extends ConsumerState<WalkEditorPage> {
       final edit = WalkEdit(
         startedAtUtcMs: !timesChanged && old != null
             ? old.startedAtUtcMs
-            : start.toUtc().millisecondsSinceEpoch,
+            : startInstant,
         endedAtUtcMs: !timesChanged && old != null
             ? old.endedAtUtcMs!
-            : end.toUtc().millisecondsSinceEpoch,
+            : endInstant,
         localStartDate: !timesChanged && old != null
             ? old.localStartDate
             : dateKey(start),
-        timezoneId: !timesChanged && old != null ? old.timezoneId : timezoneId,
+        timezoneId: old?.timezoneId ?? timezoneId,
         startOffsetMinutes: !timesChanged && old != null
             ? old.startOffsetMinutes
-            : start.timeZoneOffset.inMinutes,
+            : (fixedOffsets ? startOffset : start.timeZoneOffset.inMinutes),
         endOffsetMinutes: !timesChanged && old != null
             ? old.endOffsetMinutes
-            : end.timeZoneOffset.inMinutes,
+            : (fixedOffsets ? endOffset : end.timeZoneOffset.inMinutes),
         durationMs: durationMs,
         walkType: type,
         placeName: place.text,
         placeId: selectedPlaceId,
         notes: notes.text,
-        timeQuality: timesChanged || durationChanged
-            ? 'manual'
-            : old?.timeQuality ?? 'manual',
+        timeQuality: timesChanged ? 'manual' : old?.timeQuality ?? 'manual',
       );
       if (resuming && old != null) {
         await ref.read(repositoryProvider).resume(old.id, edit: edit);

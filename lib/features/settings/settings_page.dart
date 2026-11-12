@@ -232,6 +232,38 @@ class _SettingsState extends ConsumerState<SettingsPage> {
               ],
             ),
           ),
+          const SectionHeading('Уведомления прогулки'),
+          Panel(
+            child: Column(
+              children: [
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.notifications_outlined),
+                  title: const Text('Звуки и экран блокировки'),
+                  onTap: () => run(
+                    () =>
+                        ref.read(bridgeProvider).openWalkNotificationSettings(),
+                  ),
+                ),
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.alarm_on_outlined),
+                  title: const Text('Точные сигналы'),
+                  subtitle: const Text(
+                    'Включить сигналы вовремя при выключенном экране',
+                  ),
+                  onTap: () => run(() async {
+                    final opened = await ref
+                        .read(bridgeProvider)
+                        .openExactAlarmSettings();
+                    if (!opened && context.mounted) {
+                      showMessage(context, 'Точные сигналы уже доступны');
+                    }
+                  }),
+                ),
+              ],
+            ),
+          ),
           const SectionHeading('Виджет'),
           Panel(
             child: ListTile(

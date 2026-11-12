@@ -84,6 +84,27 @@ class MainActivity:FlutterActivity() {
                             else -> result.success(status)
                         }
                     }
+                    "isGpsEnabled" -> result.success(gpsEnabled())
+                    "openLocationSettings" -> {
+                        startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS))
+                        result.success(null)
+                    }
+                    "openWalkNotificationSettings" -> {
+                        WalkMilestones.ensureChannels(this)
+                        val settings = if (Build.VERSION.SDK_INT >= 26) {
+                            Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+                        } else {
+                            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))
+                        }
+                        startActivity(settings)
+                        result.success(null)
+                    }
+                    "openExactAlarmSettings" -> {
+                        val needsAccess = Build.VERSION.SDK_INT >= 31 &&
+                            !getSystemService(android.app.AlarmManager::class.java).canScheduleExactAlarms()
+                        if (needsAccess) startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:$packageName")))
+                        result.success(needsAccess)
+                    }
                     "openMapAttribution" -> {
                         startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.openstreetmap.org/copyright")))
                         result.success(null)
@@ -149,8 +170,10 @@ class MainActivity:FlutterActivity() {
         if(Build.VERSION.SDK_INT>=29 && checkSelfPermission(Manifest.permission.ACTIVITY_RECOGNITION)!=PackageManager.PERMISSION_GRANTED)return "permission"
         return "enabled"
     }
+    private fun gpsEnabled(): Boolean = getSystemService(LocationManager::class.java).isProviderEnabled(LocationManager.GPS_PROVIDER)
+
     private fun routePermissionStatus(): String = when {
-        !getSystemService(LocationManager::class.java).isProviderEnabled(LocationManager.GPS_PROVIDER) -> "gps_off"
+        !gpsEnabled() -> "gps_off"
         checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED -> "permission"
         else -> "enabled"
     }

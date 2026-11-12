@@ -3,12 +3,11 @@ import 'package:flutter/material.dart';
 import '../../domain/services/walk_goal.dart';
 
 class WalkProgress extends StatelessWidget {
-  const WalkProgress({super.key, required this.elapsedMs});
-  final int elapsedMs;
+  const WalkProgress({super.key, required this.goal});
+  final WalkGoal goal;
 
   @override
   Widget build(BuildContext context) {
-    final goal = WalkGoal(elapsedMs);
     final theme = Theme.of(context);
     final dark = theme.brightness == Brightness.dark;
     final muted = theme.colorScheme.onSurfaceVariant;
@@ -24,7 +23,7 @@ class WalkProgress extends StatelessWidget {
     );
     return Semantics(
       label:
-          'Прогулка ${goal.minutes} минут. Минимум 20 минут, норма 30 минут.',
+          'Прогулка ${goal.minutes} минут. Минимум ${goal.minimumMinutes} минут, норма 30 минут.',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -75,21 +74,20 @@ class WalkProgress extends StatelessWidget {
             builder: (context, minutes, _) => Row(
               children: [
                 Expanded(
-                  flex: WalkGoal.minimumMinutes,
+                  flex: goal.minimumMinutes,
                   child: _Segment(
-                    value: (minutes / WalkGoal.minimumMinutes).clamp(0.0, 1.0),
+                    value: (minutes / goal.minimumMinutes).clamp(0.0, 1.0),
                     track: track,
                     colors: const [Color(0xFF4C785E), Color(0xFF79AC83)],
                   ),
                 ),
                 const SizedBox(width: 4),
                 Expanded(
-                  flex: WalkGoal.normalMinutes - WalkGoal.minimumMinutes,
+                  flex: WalkGoal.normalMinutes - goal.minimumMinutes,
                   child: _Segment(
                     value:
-                        ((minutes - WalkGoal.minimumMinutes) /
-                                (WalkGoal.normalMinutes -
-                                    WalkGoal.minimumMinutes))
+                        ((minutes - goal.minimumMinutes) /
+                                (WalkGoal.normalMinutes - goal.minimumMinutes))
                             .clamp(0.0, 1.0),
                     track: track,
                     colors: const [Color(0xFF79AC83), Color(0xFFB5DFAA)],
@@ -103,7 +101,7 @@ class WalkProgress extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Expanded(
-                flex: WalkGoal.minimumMinutes,
+                flex: goal.minimumMinutes,
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -114,7 +112,7 @@ class WalkProgress extends StatelessWidget {
                     ),
                     Flexible(
                       child: Text(
-                        '20 мин\nМинимум',
+                        '${goal.minimumMinutes} мин\nМинимум',
                         textAlign: TextAlign.right,
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: goal.minimumReached ? accent : muted,
@@ -126,7 +124,7 @@ class WalkProgress extends StatelessWidget {
               ),
               const SizedBox(width: 4),
               Expanded(
-                flex: WalkGoal.normalMinutes - WalkGoal.minimumMinutes,
+                flex: WalkGoal.normalMinutes - goal.minimumMinutes,
                 child: Text(
                   '30 мин\nНорма',
                   textAlign: TextAlign.right,

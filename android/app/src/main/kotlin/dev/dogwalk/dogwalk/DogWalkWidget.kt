@@ -30,7 +30,7 @@ data class WidgetState(val active:Boolean=false,val draft:Boolean=false,
     val elapsed:Long=0,val place:String="",val started:String="",val approximate:Boolean=false,
     val theme:String="system",val unavailable:Boolean=false,
     val id:String="",val token:String="",val steps:Long?=null,val stepsPartial:Boolean=false,val segmentMono:Long=0,
-    val recordRoute:Boolean=false)
+    val recordRoute:Boolean=false,val minimumMinutes:Int=20)
 
 /** This entire component runs in :widget_reader; it never loads the Drift engine. */
 object WidgetRenderer {
@@ -41,14 +41,22 @@ object WidgetRenderer {
         return SQLiteDatabase.openDatabase(path.path,null,SQLiteDatabase.OPEN_READONLY or SQLiteDatabase.NO_LOCALIZED_COLLATORS).use { db ->
             if(db.version!=4)return@use WidgetState(unavailable=true)
             val theme=db.rawQuery("SELECT value FROM app_settings WHERE key='theme'",null).use {if(it.moveToFirst())it.getString(0)else "system"}
-            db.rawQuery("SELECT status,started_at_utc_ms,accumulated_ms,anchor_mono_ms,checkpoint_wall_ms,boot_count,time_quality,finish_draft,place_name,duration_ms,start_offset_minutes,id,tracking_token,steps,steps_partial,record_route FROM walks WHERE deleted_at_ms IS NULL AND (status='active' OR finish_draft=1) ORDER BY CASE WHEN status='active' THEN 0 ELSE 1 END,started_at_utc_ms DESC LIMIT 1",null).use { c ->
+            db.rawQuery("""
+                SELECT status,started_at_utc_ms,accumulated_ms,anchor_mono_ms,checkpoint_wall_ms,boot_count,
+                    time_quality,finish_draft,place_name,duration_ms,start_offset_minutes,id,tracking_token,
+                    steps,steps_partial,record_route,
+                    CASE WHEN walk_type='morning' AND strftime('%w',local_start_date) IN ('1','2','3','4','5','6')
+                        THEN 15 ELSE 20 END
+                FROM walks WHERE deleted_at_ms IS NULL AND (status='active' OR finish_draft=1)
+                ORDER BY CASE WHEN status='active' THEN 0 ELSE 1 END,started_at_utc_ms DESC LIMIT 1
+            """, null).use { c ->
                 if(!c.moveToFirst())return@use WidgetState(theme=theme)
                 val active=c.getString(0)=="active"
                 val boot=Settings.Global.getInt(context.contentResolver,Settings.Global.BOOT_COUNT,-1)
                 val sameBoot=c.getInt(5)>=0 && c.getInt(5)==boot
                 val elapsed=if(!active)c.getLong(9) else c.getLong(2)+if(sameBoot)(SystemClock.elapsedRealtime()-c.getLong(3)).coerceAtLeast(0) else (System.currentTimeMillis()-c.getLong(4)).coerceAtLeast(0)
                 val format=SimpleDateFormat("HH:mm",Locale.ROOT).apply {timeZone=TimeZone.getTimeZone("UTC")}
-                WidgetState(id=c.getString(11),token=c.getString(12),recordRoute=c.getInt(15)==1,
+                WidgetState(id=c.getString(11),token=c.getString(12),recordRoute=c.getInt(15)==1,minimumMinutes=c.getInt(16),
                     steps=if(c.isNull(13))null else c.getLong(13),stepsPartial=c.getInt(14)==1,
                     segmentMono=if(sameBoot)c.getLong(3)else 0,
                     active=active,draft=c.getInt(7)==1,elapsed=elapsed,
@@ -136,7 +144,14 @@ object WidgetRenderer {
                 views.setViewVisibility(R.id.widget_title, if (compact && timerVisible) View.GONE else View.VISIBLE)
                 views.setViewVisibility(R.id.widget_timer, if (timerVisible) View.VISIBLE else View.GONE)
                 views.setChronometer(R.id.widget_timer, SystemClock.elapsedRealtime() - state.elapsed, null, state.active)
-                renderProgress(views, state.elapsed, compact, primary, secondary, accent)
+                views.setViewVisibility(R.id.widget_progress_container, if (timerVisible) View.VISIBLE else View.GONE)
+                if (timerVisible) {
+                    val progress = RemoteViews(context.packageName, if (state.minimumMinutes == 15)
+                        R.layout.dogwalk_widget_progress_morning else R.layout.dogwalk_widget_progress)
+                    renderProgress(progress, state, compact, primary, secondary, accent)
+                    views.removeAllViews(R.id.widget_progress_container)
+                    views.addView(R.id.widget_progress_container, progress)
+                }
 
                 if (!compact) {
                     views.setTextColor(R.id.widget_details, secondary)
@@ -152,7 +167,6 @@ object WidgetRenderer {
                         else "$steps шагов" + if (partialSteps) " · частично" else "")
                     views.setViewVisibility(R.id.widget_summary, if (large) View.VISIBLE else View.GONE)
                     views.setViewVisibility(R.id.widget_shortcuts, if (large) View.VISIBLE else View.GONE)
-                    views.setViewVisibility(R.id.widget_spacer, if (large) View.GONE else View.VISIBLE)
                     if (large) {
                         val summary = today
                         views.setTextColor(R.id.widget_today_heading, secondary)
@@ -226,22 +240,24 @@ object WidgetRenderer {
     private fun shortDuration(minutes: Long): String =
         if (minutes < 60) "$minutes мин" else "${minutes / 60} ч ${minutes % 60} мин"
 
-    private fun renderProgress(views: RemoteViews, elapsed: Long, compact: Boolean, primary: Int, secondary: Int, accent: Int) {
-        val seconds = (elapsed / 1000).coerceAtLeast(0)
-        val minimum = 20 * 60
-        val normal = 30 * 60
+    private fun renderProgress(views: RemoteViews, state: WidgetState, compact: Boolean, primary: Int, secondary: Int, accent: Int) {
+        val seconds = (state.elapsed / 1000).coerceAtLeast(0)
+        val minimum = state.minimumMinutes * 60
+        val normal = WalkMilestones.NORMAL_MINUTES * 60
         val minimumReached = seconds >= minimum
         val normalReached = seconds >= normal
         views.setProgressBar(R.id.widget_progress_first, minimum, seconds.coerceAtMost(minimum.toLong()).toInt(), false)
         views.setProgressBar(R.id.widget_progress_second, normal - minimum,
             (seconds - minimum).coerceIn(0, (normal - minimum).toLong()).toInt(), false)
         views.setTextViewText(R.id.widget_progress_minutes, "${seconds / 60} мин")
+        views.setViewVisibility(R.id.widget_goal, if (minimumReached) View.VISIBLE else View.GONE)
         views.setTextViewText(R.id.widget_goal, when {
             normalReached -> if (compact) "Норма ✓" else "Норма достигнута"
             minimumReached -> if (compact) "Минимум ✓" else "Минимум достигнут"
-            else -> "До минимума"
+            else -> ""
         })
-        views.setTextViewText(R.id.widget_goal_minimum, if (compact) "20 мин" else "20 мин\nМинимум")
+        val minimumLabel = "${state.minimumMinutes} мин"
+        views.setTextViewText(R.id.widget_goal_minimum, if (compact) minimumLabel else "$minimumLabel\nМинимум")
         views.setTextViewText(R.id.widget_goal_normal, if (compact) "30 мин" else "30 мин\nНорма")
         views.setTextColor(R.id.widget_progress_minutes, primary)
         views.setTextColor(R.id.widget_goal, accent)
