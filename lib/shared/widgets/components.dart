@@ -102,7 +102,7 @@ class Metric extends StatelessWidget {
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
       ),
-      const SizedBox(height: 4),
+      const SizedBox(height: 6),
       Text(
         label,
         maxLines: 2,

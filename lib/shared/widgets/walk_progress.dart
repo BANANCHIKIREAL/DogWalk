@@ -64,6 +64,10 @@ class _WalkProgressState extends ConsumerState<WalkProgress>
                     track: theme.colorScheme.primary.withValues(alpha: .15),
                     text: theme.colorScheme.onSurface,
                     muted: theme.colorScheme.onSurfaceVariant,
+                    labelBackground: Color.alphaBlend(
+                      theme.colorScheme.primary.withValues(alpha: .1),
+                      theme.colorScheme.surface,
+                    ),
                     textScaler: MediaQuery.textScalerOf(context),
                   ),
                   child: Center(
@@ -118,12 +122,13 @@ class _WalkRingPainter extends CustomPainter {
     required this.track,
     required this.text,
     required this.muted,
+    required this.labelBackground,
     required this.textScaler,
   }) : super(repaint: phase);
 
   final WalkGoal goal;
   final Animation<double> phase;
-  final Color accent, track, text, muted;
+  final Color accent, track, text, muted, labelBackground;
   final TextScaler textScaler;
   static const start = math.pi * 2 / 3;
   static const sweep = math.pi * 5 / 3;
@@ -190,26 +195,44 @@ class _WalkRingPainter extends CustomPainter {
           children: [
             TextSpan(
               text: '$minutes мин\n',
-              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
             ),
             TextSpan(
               text: caption,
-              style: TextStyle(fontSize: 10, color: muted),
+              style: TextStyle(fontSize: 11, height: 1.4, color: muted),
             ),
           ],
         ),
         textDirection: TextDirection.ltr,
         textAlign: TextAlign.center,
         textScaler: textScaler,
-      )..layout(maxWidth: size.width / 3);
-      final anchor = center + direction * (radius + 27);
-      label.paint(
-        canvas,
-        Offset(
-          (anchor.dx - label.width / 2).clamp(0, size.width - label.width),
-          (anchor.dy - label.height / 2).clamp(0, size.height - label.height),
-        ),
+      )..layout(maxWidth: size.width / 3 - 14);
+      final anchor = center + direction * (radius + 42);
+      final width = label.width + 14;
+      final height = label.height + 10;
+      final box = Rect.fromLTWH(
+        (anchor.dx - width / 2).clamp(3, size.width - width - 3),
+        (anchor.dy - height / 2).clamp(3, size.height - height - 3),
+        width,
+        height,
       );
+      canvas.drawLine(
+        center + direction * (radius + 8),
+        box.center,
+        Paint()
+          ..color = muted.withValues(alpha: .5)
+          ..strokeWidth = 1,
+      );
+      final rounded = RRect.fromRectAndRadius(box, const Radius.circular(10));
+      canvas.drawRRect(rounded, Paint()..color = labelBackground);
+      canvas.drawRRect(
+        rounded,
+        Paint()
+          ..color = (reached ? accent : muted).withValues(alpha: .25)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1,
+      );
+      label.paint(canvas, box.topLeft + const Offset(7, 5));
     }
   }
 
@@ -220,5 +243,6 @@ class _WalkRingPainter extends CustomPainter {
       old.track != track ||
       old.text != text ||
       old.muted != muted ||
+      old.labelBackground != labelBackground ||
       old.textScaler != textScaler;
 }

@@ -174,7 +174,8 @@ object WidgetRenderer {
                     views.setViewVisibility(R.id.widget_summary, if (large) View.VISIBLE else View.GONE)
                     views.setViewVisibility(R.id.widget_shortcuts, View.VISIBLE)
                     for (view in listOf(R.id.widget_statistics, R.id.widget_route, R.id.widget_achievements, R.id.widget_places)) {
-                        views.setTextColor(view, secondary)
+                        views.setTextColor(view, primary)
+                        views.setInt(view, "setBackgroundResource", if (dark) R.drawable.widget_shortcut_dark else R.drawable.widget_shortcut_light)
                     }
                     views.setOnClickPendingIntent(R.id.widget_statistics, open(context, id, "stats", "statistics"))
                     views.setOnClickPendingIntent(R.id.widget_route, open(context, id, "route", "route"))
