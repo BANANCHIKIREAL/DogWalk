@@ -174,8 +174,18 @@ object WidgetRenderer {
                     views.setViewVisibility(R.id.widget_summary, if (large) View.VISIBLE else View.GONE)
                     views.setViewVisibility(R.id.widget_shortcuts, View.VISIBLE)
                     for (view in listOf(R.id.widget_statistics, R.id.widget_route, R.id.widget_achievements, R.id.widget_places)) {
-                        views.setTextColor(view, primary)
                         views.setInt(view, "setBackgroundResource", if (dark) R.drawable.widget_shortcut_dark else R.drawable.widget_shortcut_light)
+                    }
+                    for (view in listOf(R.id.widget_statistics_label, R.id.widget_route_label, R.id.widget_achievements_label, R.id.widget_places_label)) {
+                        views.setTextColor(view, primary)
+                    }
+                    for ((view, resource) in listOf(
+                        R.id.widget_statistics_icon to R.drawable.ic_widget_statistics,
+                        R.id.widget_route_icon to R.drawable.ic_widget_route,
+                        R.id.widget_achievements_icon to R.drawable.ic_widget_achievements,
+                        R.id.widget_places_icon to R.drawable.ic_widget_places
+                    )) {
+                        views.setImageViewIcon(view, android.graphics.drawable.Icon.createWithResource(context, resource).setTint(primary))
                     }
                     views.setOnClickPendingIntent(R.id.widget_statistics, open(context, id, "stats", "statistics"))
                     views.setOnClickPendingIntent(R.id.widget_route, open(context, id, "route", "route"))
@@ -203,9 +213,6 @@ object WidgetRenderer {
                                 views.setTextColor(view, secondary)
                             }
                         }
-                        views.setTextColor(R.id.widget_statistics, primary)
-                        views.setTextColor(R.id.widget_achievements, primary)
-                        views.setTextViewText(R.id.widget_achievements, "Награды")
                         views.setOnClickPendingIntent(R.id.widget_statistics, open(context, id, "stats", "statistics"))
                         views.setOnClickPendingIntent(R.id.widget_achievements, open(context, id, "badges", "achievements"))
                     }

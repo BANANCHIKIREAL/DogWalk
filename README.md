@@ -1,6 +1,6 @@
 # DogWalk для Android
 
-Текущая сборка 0.7.0. [APK и описание версий в GitHub Releases](https://github.com/BANANCHIKIREAL/DogWalk/releases).
+Текущая сборка 0.7.1. [APK и описание версий в GitHub Releases](https://github.com/BANANCHIKIREAL/DogWalk/releases).
 Репозиторий закрытый: для скачивания нужен вход в GitHub с доступом к нему.
 
 В 0.7.0 добавлено оформление «Мята» с круговым прогрессом и частицами.

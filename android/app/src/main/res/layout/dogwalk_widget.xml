@@ -68,25 +68,46 @@
     </LinearLayout>
     <LinearLayout android:id="@+id/widget_shortcuts" android:layout_width="match_parent" android:layout_height="44dp"
         android:layout_marginTop="6dp">
-        <TextView android:id="@+id/widget_statistics" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent"
-            android:drawableTop="@drawable/ic_widget_statistics" android:drawablePadding="3dp"
-            android:gravity="center" android:text="Итоги" android:textSize="9sp" android:maxLines="1"
-            android:includeFontPadding="false" android:contentDescription="Итоги" />
-        <TextView android:id="@+id/widget_route" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent"
-            android:layout_marginStart="5dp"
-            android:drawableTop="@drawable/ic_widget_route" android:drawablePadding="3dp"
-            android:gravity="center" android:text="Маршрут" android:textSize="9sp" android:maxLines="1"
-            android:includeFontPadding="false" android:contentDescription="Маршрут" />
-        <TextView android:id="@+id/widget_achievements" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent"
-            android:layout_marginStart="5dp"
-            android:drawableTop="@drawable/ic_widget_achievements" android:drawablePadding="3dp"
-            android:gravity="center" android:text="Награды" android:textSize="9sp" android:maxLines="1"
-            android:includeFontPadding="false" android:contentDescription="Награды" />
-        <TextView android:id="@+id/widget_places" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent"
-            android:layout_marginStart="5dp"
-            android:drawableTop="@drawable/ic_widget_places" android:drawablePadding="3dp"
-            android:gravity="center" android:text="Места" android:textSize="9sp" android:maxLines="1"
-            android:includeFontPadding="false" android:contentDescription="Места" />
+        <LinearLayout android:id="@+id/widget_statistics" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent"
+            android:orientation="vertical" android:gravity="center" android:contentDescription="Итоги">
+            <ImageView android:id="@+id/widget_statistics_icon" android:layout_width="16dp" android:layout_height="16dp"
+                android:src="@drawable/ic_widget_statistics" android:importantForAccessibility="no" />
+            <TextView android:id="@+id/widget_statistics_label" android:layout_width="match_parent" android:layout_height="14dp"
+                android:layout_marginTop="4dp" android:text="Итоги" android:textSize="11sp" android:gravity="center"
+                android:autoSizeTextType="uniform" android:autoSizeMinTextSize="9sp" android:autoSizeMaxTextSize="11sp"
+                android:autoSizeStepGranularity="1sp" android:maxLines="1" android:ellipsize="end" android:includeFontPadding="false"
+                android:importantForAccessibility="no" />
+        </LinearLayout>
+        <LinearLayout android:id="@+id/widget_route" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent"
+            android:layout_marginStart="5dp" android:orientation="vertical" android:gravity="center" android:contentDescription="Маршрут">
+            <ImageView android:id="@+id/widget_route_icon" android:layout_width="16dp" android:layout_height="16dp"
+                android:src="@drawable/ic_widget_route" android:importantForAccessibility="no" />
+            <TextView android:id="@+id/widget_route_label" android:layout_width="match_parent" android:layout_height="14dp"
+                android:layout_marginTop="4dp" android:text="Маршрут" android:textSize="11sp" android:gravity="center"
+                android:autoSizeTextType="uniform" android:autoSizeMinTextSize="9sp" android:autoSizeMaxTextSize="11sp"
+                android:autoSizeStepGranularity="1sp" android:maxLines="1" android:ellipsize="end" android:includeFontPadding="false"
+                android:importantForAccessibility="no" />
+        </LinearLayout>
+        <LinearLayout android:id="@+id/widget_achievements" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent"
+            android:layout_marginStart="5dp" android:orientation="vertical" android:gravity="center" android:contentDescription="Награды">
+            <ImageView android:id="@+id/widget_achievements_icon" android:layout_width="16dp" android:layout_height="16dp"
+                android:src="@drawable/ic_widget_achievements" android:importantForAccessibility="no" />
+            <TextView android:id="@+id/widget_achievements_label" android:layout_width="match_parent" android:layout_height="14dp"
+                android:layout_marginTop="4dp" android:text="Награды" android:textSize="11sp" android:gravity="center"
+                android:autoSizeTextType="uniform" android:autoSizeMinTextSize="9sp" android:autoSizeMaxTextSize="11sp"
+                android:autoSizeStepGranularity="1sp" android:maxLines="1" android:ellipsize="end" android:includeFontPadding="false"
+                android:importantForAccessibility="no" />
+        </LinearLayout>
+        <LinearLayout android:id="@+id/widget_places" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent"
+            android:layout_marginStart="5dp" android:orientation="vertical" android:gravity="center" android:contentDescription="Места">
+            <ImageView android:id="@+id/widget_places_icon" android:layout_width="16dp" android:layout_height="16dp"
+                android:src="@drawable/ic_widget_places" android:importantForAccessibility="no" />
+            <TextView android:id="@+id/widget_places_label" android:layout_width="match_parent" android:layout_height="14dp"
+                android:layout_marginTop="4dp" android:text="Места" android:textSize="11sp" android:gravity="center"
+                android:autoSizeTextType="uniform" android:autoSizeMinTextSize="9sp" android:autoSizeMaxTextSize="11sp"
+                android:autoSizeStepGranularity="1sp" android:maxLines="1" android:ellipsize="end" android:includeFontPadding="false"
+                android:importantForAccessibility="no" />
+        </LinearLayout>
     </LinearLayout>
 </LinearLayout>
 </FrameLayout>

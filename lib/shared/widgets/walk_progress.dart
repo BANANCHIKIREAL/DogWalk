@@ -64,10 +64,6 @@ class _WalkProgressState extends ConsumerState<WalkProgress>
                     track: theme.colorScheme.primary.withValues(alpha: .15),
                     text: theme.colorScheme.onSurface,
                     muted: theme.colorScheme.onSurfaceVariant,
-                    labelBackground: Color.alphaBlend(
-                      theme.colorScheme.primary.withValues(alpha: .1),
-                      theme.colorScheme.surface,
-                    ),
                     textScaler: MediaQuery.textScalerOf(context),
                   ),
                   child: Center(
@@ -122,13 +118,12 @@ class _WalkRingPainter extends CustomPainter {
     required this.track,
     required this.text,
     required this.muted,
-    required this.labelBackground,
     required this.textScaler,
   }) : super(repaint: phase);
 
   final WalkGoal goal;
   final Animation<double> phase;
-  final Color accent, track, text, muted, labelBackground;
+  final Color accent, track, text, muted;
   final TextScaler textScaler;
   static const start = math.pi * 2 / 3;
   static const sweep = math.pi * 5 / 3;
@@ -216,22 +211,6 @@ class _WalkRingPainter extends CustomPainter {
         width,
         height,
       );
-      canvas.drawLine(
-        center + direction * (radius + 8),
-        box.center,
-        Paint()
-          ..color = muted.withValues(alpha: .5)
-          ..strokeWidth = 1,
-      );
-      final rounded = RRect.fromRectAndRadius(box, const Radius.circular(10));
-      canvas.drawRRect(rounded, Paint()..color = labelBackground);
-      canvas.drawRRect(
-        rounded,
-        Paint()
-          ..color = (reached ? accent : muted).withValues(alpha: .25)
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1,
-      );
       label.paint(canvas, box.topLeft + const Offset(7, 5));
     }
   }
@@ -243,6 +222,5 @@ class _WalkRingPainter extends CustomPainter {
       old.track != track ||
       old.text != text ||
       old.muted != muted ||
-      old.labelBackground != labelBackground ||
       old.textScaler != textScaler;
 }
