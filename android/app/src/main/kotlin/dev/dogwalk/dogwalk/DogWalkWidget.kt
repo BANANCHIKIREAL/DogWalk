@@ -66,7 +66,7 @@ object WidgetRenderer {
         }
     }
     private enum class WidgetSize(val width: Int, val height: Int) {
-        COMPACT(132, 154), STANDARD(172, 226), LARGE(240, 326), EXPANDED(240, 400)
+        COMPACT(132, 160), STANDARD(172, 220), LARGE(240, 292), EXPANDED(240, 388)
     }
 
     private data class Today(
@@ -112,9 +112,9 @@ object WidgetRenderer {
 
         val dark = state.theme == "dark" || state.theme == "system" &&
             (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
-        val primary = Color.parseColor(if (dark) "#F5F5F7" else "#1D1D1F")
-        val secondary = Color.parseColor(if (dark) "#A1A1A6" else "#616A64")
-        val accent = Color.parseColor(if (dark) "#AED8AE" else "#38654E")
+        val primary = Color.parseColor(if (dark) "#EDF2E9" else "#1D1D1F")
+        val secondary = Color.parseColor(if (dark) "#A6AFA5" else "#616A64")
+        val accent = Color.parseColor(if (dark) "#CAF4A4" else "#416534")
         val today by lazy { readToday(context) }
         val snapshot = StepJournal.snapshot(context)
         val matchingSteps = state.active && snapshot.getString("stepWalkId") == state.id &&
@@ -141,14 +141,20 @@ object WidgetRenderer {
                     state.draft -> "Прогулка на паузе"
                     else -> "Готовы гулять?"
                 })
-                views.setViewVisibility(R.id.widget_title, if (compact && timerVisible) View.GONE else View.VISIBLE)
+                views.setViewVisibility(R.id.widget_title, if (timerVisible) View.GONE else View.VISIBLE)
+                views.setTextColor(R.id.widget_more, secondary)
+                views.setOnClickPendingIntent(R.id.widget_more, open(context, id, "menu", "widget_menu"))
                 views.setViewVisibility(R.id.widget_timer, if (timerVisible) View.VISIBLE else View.GONE)
+                val timerSize = if (compact) {
+                    if (state.elapsed >= 360000000L) 16f else if (state.elapsed >= 36000000L) 20f else 25f
+                } else if (state.elapsed >= 36000000L) 26f else 32f
+                views.setTextViewTextSize(R.id.widget_timer, android.util.TypedValue.COMPLEX_UNIT_SP, timerSize)
                 views.setChronometer(R.id.widget_timer, SystemClock.elapsedRealtime() - state.elapsed, null, state.active)
                 views.setViewVisibility(R.id.widget_progress_container, if (timerVisible) View.VISIBLE else View.GONE)
                 if (timerVisible) {
                     val progress = RemoteViews(context.packageName, if (state.minimumMinutes == 15)
                         R.layout.dogwalk_widget_progress_morning else R.layout.dogwalk_widget_progress)
-                    renderProgress(progress, state, compact, primary, secondary, accent)
+                    renderProgress(progress, state, true, primary, secondary, accent)
                     views.removeAllViews(R.id.widget_progress_container)
                     views.addView(R.id.widget_progress_container, progress)
                 }
@@ -161,12 +167,19 @@ object WidgetRenderer {
                         state.unavailable -> "Обновите данные в приложении"
                         else -> "Время на свежем воздухе"
                     })
-                    views.setViewVisibility(R.id.widget_steps, if (timerVisible) View.VISIBLE else View.GONE)
+                    views.setViewVisibility(R.id.widget_steps, if (timerVisible && large) View.VISIBLE else View.GONE)
                     views.setTextColor(R.id.widget_steps, secondary)
                     views.setTextViewText(R.id.widget_steps, if (steps == null) "Шаги —"
                         else "$steps шагов" + if (partialSteps) " · частично" else "")
                     views.setViewVisibility(R.id.widget_summary, if (large) View.VISIBLE else View.GONE)
-                    views.setViewVisibility(R.id.widget_shortcuts, if (large) View.VISIBLE else View.GONE)
+                    views.setViewVisibility(R.id.widget_shortcuts, View.VISIBLE)
+                    for (view in listOf(R.id.widget_statistics, R.id.widget_route, R.id.widget_achievements, R.id.widget_places)) {
+                        views.setTextColor(view, secondary)
+                    }
+                    views.setOnClickPendingIntent(R.id.widget_statistics, open(context, id, "stats", "statistics"))
+                    views.setOnClickPendingIntent(R.id.widget_route, open(context, id, "route", "route"))
+                    views.setOnClickPendingIntent(R.id.widget_achievements, open(context, id, "badges", "achievements"))
+                    views.setOnClickPendingIntent(R.id.widget_places, open(context, id, "places", "places"))
                     if (large) {
                         val summary = today
                         views.setTextColor(R.id.widget_today_heading, secondary)
@@ -191,8 +204,7 @@ object WidgetRenderer {
                         }
                         views.setTextColor(R.id.widget_statistics, primary)
                         views.setTextColor(R.id.widget_achievements, primary)
-                        views.setTextViewText(R.id.widget_achievements,
-                            if (summary != null && summary.medals > 0) "Награды · ${summary.medals}" else "Достижения")
+                        views.setTextViewText(R.id.widget_achievements, "Награды")
                         views.setOnClickPendingIntent(R.id.widget_statistics, open(context, id, "stats", "statistics"))
                         views.setOnClickPendingIntent(R.id.widget_achievements, open(context, id, "badges", "achievements"))
                     }
@@ -200,10 +212,12 @@ object WidgetRenderer {
                 val (action, label) = when {
                     state.unavailable -> "home" to "Открыть"
                     state.active -> "finish" to "Завершить"
-                    state.draft -> "resume" to if (compact) "Дальше" else "Продолжить"
+                    state.draft -> "resume" to if (large) "Продолжить" else "Дальше"
                     else -> "start" to if (compact) "Начать" else "Начать прогулку"
                 }
                 views.setTextViewText(R.id.widget_action, label)
+                views.setInt(R.id.widget_action, "setBackgroundResource", if (dark) R.drawable.widget_button_dark else R.drawable.widget_button)
+                views.setTextColor(R.id.widget_action, Color.parseColor(if (dark) "#1B2C19" else "#FFFFFF"))
                 views.setOnClickPendingIntent(R.id.widget_action, open(context, id, "main", action))
                 views.setViewVisibility(R.id.widget_save, if (state.draft) View.VISIBLE else View.GONE)
                 views.setTextColor(R.id.widget_save, primary)
@@ -250,7 +264,8 @@ object WidgetRenderer {
         views.setProgressBar(R.id.widget_progress_second, normal - minimum,
             (seconds - minimum).coerceIn(0, (normal - minimum).toLong()).toInt(), false)
         views.setTextViewText(R.id.widget_progress_minutes, "${seconds / 60} мин")
-        views.setViewVisibility(R.id.widget_goal, if (minimumReached) View.VISIBLE else View.GONE)
+        views.setViewVisibility(R.id.widget_progress_minutes, View.GONE)
+        views.setViewVisibility(R.id.widget_goal, View.GONE)
         views.setTextViewText(R.id.widget_goal, when {
             normalReached -> if (compact) "Норма ✓" else "Норма достигнута"
             minimumReached -> if (compact) "Минимум ✓" else "Минимум достигнут"

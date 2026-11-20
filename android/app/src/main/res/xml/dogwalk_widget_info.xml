@@ -1,5 +1,5 @@
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
-    android:minWidth="240dp" android:minHeight="176dp"
-    android:minResizeWidth="132dp" android:minResizeHeight="154dp"
+    android:minWidth="240dp" android:minHeight="220dp"
+    android:minResizeWidth="132dp" android:minResizeHeight="160dp"
     android:updatePeriodMillis="1800000" android:initialLayout="@layout/dogwalk_widget_compact"
     android:resizeMode="horizontal|vertical" android:widgetCategory="home_screen" />

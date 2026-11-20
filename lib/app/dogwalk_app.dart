@@ -13,6 +13,7 @@ import '../features/settings/settings_page.dart';
 import '../features/walking/walk_editor_page.dart';
 import '../features/walking/walk_details_page.dart';
 import '../features/walking/walk_flows.dart';
+import '../features/walking/route_card.dart';
 import 'providers.dart';
 import '../features/places/places_page.dart';
 import '../shared/widgets/motion.dart';
@@ -55,6 +56,10 @@ class _AppState extends ConsumerState<DogWalkApp> with WidgetsBindingObserver {
         GoRoute(path: '/places', builder: (_, _) => const PlacesPage()),
         GoRoute(path: '/manual', builder: (_, _) => const WalkEditorPage()),
         GoRoute(
+          path: '/walk/:id/route',
+          builder: (_, state) => WalkRoutePage(id: state.pathParameters['id']!),
+        ),
+        GoRoute(
           path: '/walk/:id/edit',
           builder: (_, s) => WalkEditorPage(walkId: s.pathParameters['id']!),
         ),
@@ -84,6 +89,44 @@ class _AppState extends ConsumerState<DogWalkApp> with WidgetsBindingObserver {
     if (context == null) return;
     handling = true;
     try {
+      if (action == 'widget_menu') {
+        action =
+            await showModalBottomSheet<String>(
+              context: context,
+              useSafeArea: true,
+              builder: (sheet) => Padding(
+                padding: EdgeInsets.only(
+                  top: 16,
+                  bottom: 16 + MediaQuery.viewPaddingOf(sheet).bottom,
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    for (final item in [
+                      (
+                        'start',
+                        Icons.play_arrow_rounded,
+                        'Начать или продолжить',
+                      ),
+                      ('finish', Icons.stop_rounded, 'Завершить и сохранить'),
+                      ('statistics', Icons.bar_chart_outlined, 'Итоги'),
+                      ('route', Icons.route_outlined, 'Маршрут'),
+                      ('achievements', Icons.verified_outlined, 'Достижения'),
+                      ('places', Icons.place_outlined, 'Мои места'),
+                      ('history', Icons.history_outlined, 'История'),
+                    ])
+                      ListTile(
+                        leading: Icon(item.$2),
+                        title: Text(item.$3),
+                        onTap: () => Navigator.pop(sheet, item.$1),
+                      ),
+                  ],
+                ),
+              ),
+            ) ??
+            'home';
+        if (!mounted || !context.mounted) return;
+      }
       if (action == 'start') {
         await beginWalk(context, ref);
       } else if (action == 'resume') {
@@ -94,6 +137,29 @@ class _AppState extends ConsumerState<DogWalkApp> with WidgetsBindingObserver {
         router.go('/achievements');
       } else if (action == 'statistics') {
         router.go('/statistics');
+      } else if (action == 'places') {
+        router.push('/places');
+      } else if (action == 'history') {
+        router.go('/history');
+      } else if (action == 'route') {
+        final walks = await ref.read(repositoryProvider).allWalks();
+        if (!mounted) return;
+        final candidates = walks.where((walk) => walk.recordRoute);
+        final walk =
+            candidates.where((walk) => walk.isActive).firstOrNull ??
+            candidates.firstOrNull;
+        if (walk == null) {
+          router.go('/');
+          if (context.mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text('Включи «Записать маршрут» перед прогулкой'),
+              ),
+            );
+          }
+        } else {
+          router.push('/walk/${walk.id}/route');
+        }
       } else {
         router.go('/');
       }

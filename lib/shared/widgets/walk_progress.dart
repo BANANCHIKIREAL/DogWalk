@@ -1,186 +1,224 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../app/providers.dart';
 import '../../domain/services/walk_goal.dart';
+import '../../domain/services/walk_statistics.dart';
 
-class WalkProgress extends StatelessWidget {
+class WalkProgress extends ConsumerStatefulWidget {
   const WalkProgress({super.key, required this.goal});
   final WalkGoal goal;
 
   @override
+  ConsumerState<WalkProgress> createState() => _WalkProgressState();
+}
+
+class _WalkProgressState extends ConsumerState<WalkProgress>
+    with SingleTickerProviderStateMixin {
+  late final particles = AnimationController(
+    vsync: this,
+    duration: const Duration(seconds: 9),
+  );
+
+  @override
+  void dispose() {
+    particles.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final dark = theme.brightness == Brightness.dark;
-    final muted = theme.colorScheme.onSurfaceVariant;
-    final accent = Color(dark ? 0xFFAED8AE : 0xFF38654E);
-    final track = Color(dark ? 0xFF303A34 : 0xFFE8EFE9);
+    final moving =
+        ref.watch(foregroundProvider) &&
+        TickerMode.valuesOf(context).enabled &&
+        !MediaQuery.disableAnimationsOf(context);
+    if (moving && !particles.isAnimating) particles.repeat();
+    if (!moving && particles.isAnimating) particles.stop();
+    final goal = widget.goal;
     final status = goal.normalReached
         ? 'Норма достигнута'
         : goal.minimumReached
         ? 'Минимум достигнут'
-        : 'До минимума';
-    final duration = Duration(
-      milliseconds: MediaQuery.disableAnimationsOf(context) ? 0 : 450,
-    );
+        : 'Время вместе';
+    final elapsed = timerText(goal.elapsedMs);
+    final display = elapsed.startsWith('00:') ? elapsed.substring(3) : elapsed;
     return Semantics(
       label:
-          'Прогулка ${goal.minutes} минут. Минимум ${goal.minimumMinutes} минут, норма 30 минут.',
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              AnimatedSwitcher(
-                duration: duration,
-                child: Text(
-                  '${goal.minutes} мин',
-                  key: ValueKey(goal.minutes),
-                  style: theme.textTheme.titleMedium,
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Align(
-                  alignment: Alignment.centerRight,
-                  child: AnimatedSwitcher(
-                    duration: duration,
-                    child: Container(
-                      key: ValueKey(status),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 9,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: track,
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: Text(
-                        status,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: accent,
-                        ),
-                        textAlign: TextAlign.right,
-                      ),
-                    ),
+          'Прогулка ${goal.minutes} минут. '
+          'Минимум ${goal.minimumMinutes} минут, норма 30 минут.',
+      child: Center(
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final side = math.min(constraints.maxWidth, 252.0);
+            return RepaintBoundary(
+              child: SizedBox.square(
+                dimension: side,
+                child: CustomPaint(
+                  painter: _WalkRingPainter(
+                    goal: goal,
+                    phase: particles,
+                    accent: theme.colorScheme.primary,
+                    track: theme.colorScheme.primary.withValues(alpha: .15),
+                    text: theme.colorScheme.onSurface,
+                    muted: theme.colorScheme.onSurfaceVariant,
+                    textScaler: MediaQuery.textScalerOf(context),
                   ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 9),
-          TweenAnimationBuilder<double>(
-            tween: Tween(end: goal.progress * WalkGoal.normalMinutes),
-            duration: duration,
-            curve: Curves.easeOutCubic,
-            builder: (context, minutes, _) => Row(
-              children: [
-                Expanded(
-                  flex: goal.minimumMinutes,
-                  child: _Segment(
-                    value: (minutes / goal.minimumMinutes).clamp(0.0, 1.0),
-                    track: track,
-                    colors: const [Color(0xFF4C785E), Color(0xFF79AC83)],
-                  ),
-                ),
-                const SizedBox(width: 4),
-                Expanded(
-                  flex: WalkGoal.normalMinutes - goal.minimumMinutes,
-                  child: _Segment(
-                    value:
-                        ((minutes - goal.minimumMinutes) /
-                                (WalkGoal.normalMinutes - goal.minimumMinutes))
-                            .clamp(0.0, 1.0),
-                    track: track,
-                    colors: const [Color(0xFF79AC83), Color(0xFFB5DFAA)],
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 7),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                flex: goal.minimumMinutes,
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      '0',
-                      style: theme.textTheme.bodySmall?.copyWith(color: muted),
-                    ),
-                    Flexible(
-                      child: Text(
-                        '${goal.minimumMinutes} мин\nМинимум',
-                        textAlign: TextAlign.right,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: goal.minimumReached ? accent : muted,
-                        ),
+                  child: Center(
+                    child: Padding(
+                      padding: EdgeInsets.symmetric(horizontal: side * .19),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              display,
+                              style: TextStyle(
+                                fontSize: elapsed.startsWith('00:') ? 52 : 43,
+                                fontWeight: FontWeight.w400,
+                                letterSpacing: -2,
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures(),
+                                ],
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 7),
+                          Text(
+                            status,
+                            textAlign: TextAlign.center,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: goal.minimumReached
+                                  ? theme.colorScheme.primary
+                                  : theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 4),
-              Expanded(
-                flex: WalkGoal.normalMinutes - goal.minimumMinutes,
-                child: Text(
-                  '30 мин\nНорма',
-                  textAlign: TextAlign.right,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: goal.normalReached ? accent : muted,
                   ),
                 ),
               ),
-            ],
-          ),
-        ],
+            );
+          },
+        ),
       ),
     );
   }
 }
 
-class _Segment extends StatelessWidget {
-  const _Segment({
-    required this.value,
+class _WalkRingPainter extends CustomPainter {
+  _WalkRingPainter({
+    required this.goal,
+    required this.phase,
+    required this.accent,
     required this.track,
-    required this.colors,
-  });
-  final double value;
-  final Color track;
-  final List<Color> colors;
+    required this.text,
+    required this.muted,
+    required this.textScaler,
+  }) : super(repaint: phase);
+
+  final WalkGoal goal;
+  final Animation<double> phase;
+  final Color accent, track, text, muted;
+  final TextScaler textScaler;
+  static const start = math.pi * 2 / 3;
+  static const sweep = math.pi * 5 / 3;
 
   @override
-  Widget build(BuildContext context) => ClipRRect(
-    borderRadius: BorderRadius.circular(8),
-    child: SizedBox(
-      height: 12,
-      child: LayoutBuilder(
-        builder: (context, constraints) => ColoredBox(
-          color: track,
-          child: Stack(
-            children: [
-              Positioned(
-                left: 0,
-                top: 0,
-                bottom: 0,
-                width: constraints.maxWidth * value,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      colors: [
-                        colors.first,
-                        Color.lerp(colors.first, colors.last, value)!,
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
+  void paint(Canvas canvas, Size size) {
+    final center = size.center(Offset.zero);
+    final radius = size.shortestSide * .335;
+    final bounds = Rect.fromCircle(center: center, radius: radius);
+    final stroke = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 6
+      ..strokeCap = StrokeCap.round
+      ..color = track;
+    canvas.drawArc(bounds, start, sweep, false, stroke);
+    if (goal.progress > 0) {
+      stroke.color = accent;
+      canvas.drawArc(bounds, start, sweep * goal.progress, false, stroke);
+      final glow = Paint()
+        ..color = accent.withValues(alpha: .35)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3);
+      final count = (goal.progress * 16).ceil().clamp(1, 16);
+      for (var index = 0; index < count; index++) {
+        final fraction = (index / count + phase.value) % 1;
+        final angle = start + fraction * sweep * goal.progress;
+        final drift = math.sin(index * 2.4 + phase.value * math.pi * 2) * 6;
+        final position =
+            center +
+            Offset(math.cos(angle), math.sin(angle)) * (radius + drift);
+        canvas.drawCircle(position, 2.5, glow);
+        canvas.drawCircle(
+          position,
+          1 + index % 3 * .45,
+          Paint()..color = accent.withValues(alpha: .35 + fraction * .55),
+        );
+      }
+      final head = start + sweep * goal.progress;
+      canvas.drawCircle(
+        center + Offset(math.cos(head), math.sin(head)) * radius,
+        4,
+        Paint()..color = accent,
+      );
+    }
+    for (final minutes in [0, goal.minimumMinutes, WalkGoal.normalMinutes]) {
+      final angle = start + sweep * minutes / WalkGoal.normalMinutes;
+      final direction = Offset(math.cos(angle), math.sin(angle));
+      final reached = goal.elapsedMs >= minutes * 60000;
+      canvas.drawLine(
+        center + direction * (radius - 7),
+        center + direction * (radius + 7),
+        Paint()
+          ..color = reached ? accent : muted
+          ..strokeWidth = 2
+          ..strokeCap = StrokeCap.round,
+      );
+      final caption = minutes == 0
+          ? 'начало'
+          : minutes == WalkGoal.normalMinutes
+          ? 'норма'
+          : 'минимум';
+      final label = TextPainter(
+        text: TextSpan(
+          style: TextStyle(fontFamily: 'Inter', color: reached ? accent : text),
+          children: [
+            TextSpan(
+              text: '$minutes мин\n',
+              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+            ),
+            TextSpan(
+              text: caption,
+              style: TextStyle(fontSize: 10, color: muted),
+            ),
+          ],
         ),
-      ),
-    ),
-  );
+        textDirection: TextDirection.ltr,
+        textAlign: TextAlign.center,
+        textScaler: textScaler,
+      )..layout(maxWidth: size.width / 3);
+      final anchor = center + direction * (radius + 27);
+      label.paint(
+        canvas,
+        Offset(
+          (anchor.dx - label.width / 2).clamp(0, size.width - label.width),
+          (anchor.dy - label.height / 2).clamp(0, size.height - label.height),
+        ),
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_WalkRingPainter old) =>
+      old.goal != goal ||
+      old.accent != accent ||
+      old.track != track ||
+      old.text != text ||
+      old.muted != muted ||
+      old.textScaler != textScaler;
 }

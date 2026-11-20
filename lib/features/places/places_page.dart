@@ -352,7 +352,7 @@ class _PlaceEditorState extends ConsumerState<_PlaceEditor> {
                           child: value == color
                               ? const Icon(
                                   Icons.check,
-                                  color: Colors.white,
+                                  color: Color(0xFF1B2C19),
                                   key: ValueKey('check'),
                                 )
                               : const SizedBox.shrink(),

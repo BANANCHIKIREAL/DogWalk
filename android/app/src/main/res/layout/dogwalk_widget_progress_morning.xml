@@ -8,15 +8,15 @@
             android:paddingHorizontal="6dp" android:paddingVertical="3dp" android:background="@drawable/widget_chip"
             android:visibility="gone" android:textSize="10sp" android:includeFontPadding="false" android:maxLines="1" />
     </LinearLayout>
-    <LinearLayout android:layout_width="match_parent" android:layout_height="12dp" android:layout_marginTop="6dp">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="8dp" android:layout_marginTop="3dp">
         <ProgressBar android:id="@+id/widget_progress_first" style="?android:attr/progressBarStyleHorizontal"
             android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent"
-            android:minHeight="12dp" android:maxHeight="12dp" android:max="900" android:progressDrawable="@drawable/widget_progress_first" />
+            android:minHeight="8dp" android:maxHeight="8dp" android:max="900" android:progressDrawable="@drawable/widget_progress_first" />
         <ProgressBar android:id="@+id/widget_progress_second" style="?android:attr/progressBarStyleHorizontal"
             android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:layout_marginStart="4dp"
-            android:minHeight="12dp" android:maxHeight="12dp" android:max="900" android:progressDrawable="@drawable/widget_progress_second" />
+            android:minHeight="8dp" android:maxHeight="8dp" android:max="900" android:progressDrawable="@drawable/widget_progress_second" />
     </LinearLayout>
-    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="5dp">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp">
         <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content">
             <TextView android:id="@+id/widget_goal_zero" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
                 android:text="0" android:textSize="10sp" android:includeFontPadding="false" />

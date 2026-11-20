@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
 
 class DogPalette {
-  static const lightBackground = Color(0xFFF5F5F7), lightCard = Colors.white;
+  static const lightBackground = Color(0xFFF1F5ED), lightCard = Colors.white;
   static const lightText = Color(0xFF1D1D1F),
       lightSecondary = Color(0xFF86868B);
-  static const lightBorder = Color(0xFFE5E5EA), lightAccent = Color(0xFF718C79);
-  static const darkBackground = Color(0xFF111113), darkCard = Color(0xFF1C1C1E);
-  static const darkText = Color(0xFFF5F5F7), darkSecondary = Color(0xFFA1A1A6);
-  static const darkBorder = Color(0xFF2C2C2E), darkAccent = Color(0xFF8FA895);
+  static const lightBorder = Color(0xFFDDE6D8), lightAccent = Color(0xFF416534);
+  static const darkBackground = Color(0xFF111612), darkCard = Color(0xFF1C231D);
+  static const darkText = Color(0xFFEDF2E9), darkSecondary = Color(0xFFA6AFA5);
+  static const darkBorder = Color(0xFF333D34), darkAccent = Color(0xFFCAF4A4);
 }
 
 ThemeData dogTheme(Brightness brightness) {
@@ -23,7 +23,7 @@ ThemeData dogTheme(Brightness brightness) {
   final scheme = ColorScheme.fromSeed(seedColor: accent, brightness: brightness)
       .copyWith(
         primary: accent,
-        onPrimary: const Color(0xFF102016),
+        onPrimary: dark ? const Color(0xFF1B2C19) : Colors.white,
         surface: card,
         onSurface: text,
         onSurfaceVariant: secondary,
@@ -47,13 +47,13 @@ ThemeData dogTheme(Brightness brightness) {
         .copyWith(
           headlineLarge: TextStyle(
             fontSize: 32,
-            fontWeight: FontWeight.w700,
+            fontWeight: FontWeight.w500,
             letterSpacing: -1.1,
             color: text,
           ),
           headlineMedium: TextStyle(
             fontSize: 27,
-            fontWeight: FontWeight.w700,
+            fontWeight: FontWeight.w500,
             letterSpacing: -.8,
             color: text,
           ),
@@ -91,12 +91,12 @@ ThemeData dogTheme(Brightness brightness) {
       surfaceTintColor: Colors.transparent,
       elevation: 0,
       margin: EdgeInsets.zero,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26)),
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
         backgroundColor: accent,
-        foregroundColor: const Color(0xFF102016),
+        foregroundColor: scheme.onPrimary,
         minimumSize: const Size(48, 54),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         textStyle: const TextStyle(
@@ -133,9 +133,9 @@ ThemeData dogTheme(Brightness brightness) {
     ),
     dividerTheme: DividerThemeData(color: border, thickness: 1, space: 1),
     navigationBarTheme: NavigationBarThemeData(
-      backgroundColor: card,
+      backgroundColor: background,
       surfaceTintColor: Colors.transparent,
-      indicatorColor: accent.withValues(alpha: .15),
+      indicatorColor: accent.withValues(alpha: .08),
       height: 72,
       labelTextStyle: WidgetStatePropertyAll(
         TextStyle(

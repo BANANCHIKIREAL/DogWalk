@@ -11,6 +11,38 @@ import '../../domain/models/walk.dart';
 import '../../domain/models/walk_route.dart';
 import '../../shared/widgets/components.dart';
 
+class WalkRoutePage extends ConsumerWidget {
+  const WalkRoutePage({super.key, required this.id});
+  final String id;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => Scaffold(
+    appBar: AppBar(title: const Text('Маршрут прогулки')),
+    body: ref
+        .watch(walksProvider)
+        .when(
+          loading: () => const Center(child: CircularProgressIndicator()),
+          error: (error, _) => Center(child: Text(readableError(error))),
+          data: (walks) {
+            final walk = walks.where((walk) => walk.id == id).firstOrNull;
+            if (walk == null) {
+              return const Center(child: Text('Прогулка не найдена'));
+            }
+            return ListView(
+              padding: const EdgeInsets.all(20),
+              children: [
+                Text(
+                  walk.placeName,
+                  style: Theme.of(context).textTheme.headlineMedium,
+                ),
+                RouteCard(walk: walk),
+              ],
+            );
+          },
+        ),
+  );
+}
+
 class RouteCard extends ConsumerStatefulWidget {
   const RouteCard({super.key, required this.walk});
   final WalkEntry walk;
@@ -35,7 +67,11 @@ class _RouteCardState extends ConsumerState<RouteCard> {
     children: [
       const SectionHeading('Маршрут'),
       ref
-          .watch(walkRouteProvider(widget.walk.id))
+          .watch(
+            widget.walk.isActive
+                ? liveWalkRouteProvider(widget.walk.id)
+                : walkRouteProvider(widget.walk.id),
+          )
           .when(
             loading: () => const Center(child: CircularProgressIndicator()),
             error: (error, _) => Panel(child: Text(readableError(error))),

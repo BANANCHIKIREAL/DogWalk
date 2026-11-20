@@ -332,9 +332,21 @@ class WalkRepository {
           variables: [Variable.withString(walkId)],
         )
         .getSingleOrNull();
-    return row == null
-        ? null
-        : WalkRoute.parse(jsonDecode(row.read<String>('points_json')));
+    if (row != null) {
+      return WalkRoute.parse(jsonDecode(row.read<String>('points_json')));
+    }
+    return null;
+  }
+
+  Future<WalkRoute?> liveRoute(String walkId) async {
+    final walk = await find(walkId);
+    if (walk != null &&
+        walk.recordRoute &&
+        (walk.isActive || walk.finishDraft) &&
+        routeJournal != null) {
+      return routeJournal!.read(walkId);
+    }
+    return route(walkId);
   }
 
   Future<void> _storeRoute(String walkId, WalkRoute route) async {

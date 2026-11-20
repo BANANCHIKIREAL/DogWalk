@@ -67,6 +67,7 @@ void main() {
       '${points.map((p) => jsonEncode(p.toJson())).join('\n')}\n[truncated',
     );
     clock.advance(105000);
+    expect((await repository.liveRoute(started.id))!.points.length, 4);
     final draft = await repository.stop();
     expect(await repository.route(draft.id), isNull);
     await repository.save(editOf(draft), id: draft.id);

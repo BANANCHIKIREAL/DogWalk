@@ -18,6 +18,15 @@ final tileCachePathProvider = Provider<String?>((ref) => null);
 final walkRouteProvider = FutureProvider.autoDispose.family<WalkRoute?, String>(
   (ref, id) => ref.watch(repositoryProvider).route(id),
 );
+final liveWalkRouteProvider = FutureProvider.autoDispose
+    .family<WalkRoute?, String>((ref, id) {
+      ref.watch(
+        clockProvider.select(
+          (value) => (value.asData?.value.monoMs ?? 0) ~/ 15000,
+        ),
+      );
+      return ref.watch(repositoryProvider).liveRoute(id);
+    });
 final walksProvider = StreamProvider<List<WalkEntry>>(
   (ref) => ref.watch(repositoryProvider).watchWalks(),
 );

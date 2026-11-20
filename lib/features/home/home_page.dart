@@ -10,6 +10,7 @@ import '../../domain/services/walk_goal.dart';
 import '../../domain/services/walk_statistics.dart';
 import '../../shared/widgets/components.dart';
 import '../walking/walk_flows.dart';
+import '../walking/route_card.dart';
 import '../../shared/widgets/walk_progress.dart';
 import '../../shared/widgets/place_icon.dart';
 import '../../shared/widgets/motion.dart';
@@ -43,13 +44,18 @@ class HomePage extends ConsumerWidget {
                 .where((w) => w.walkType == 'evening')
                 .fold(0, (v, w) => v + w.durationMs);
             return ListView(
-              padding: const EdgeInsets.fromLTRB(20, 20, 20, 28),
+              padding: EdgeInsets.fromLTRB(
+                20,
+                active == null ? 20 : 10,
+                20,
+                28,
+              ),
               children: [
                 Row(
                   children: [
                     Container(
-                      width: 38,
-                      height: 38,
+                      width: active == null ? 38 : 28,
+                      height: active == null ? 38 : 28,
                       decoration: BoxDecoration(
                         color: Theme.of(context).colorScheme.primary
                             .withValues(alpha: .13),
@@ -57,24 +63,26 @@ class HomePage extends ConsumerWidget {
                       ),
                       child: Icon(
                         Icons.pets_outlined,
-                        size: 21,
+                        size: active == null ? 21 : 17,
                         color: Theme.of(context).colorScheme.primary,
                       ),
                     ),
                     const SizedBox(width: 10),
                     const Text(
-                      'DOGWALK',
+                      'DogWalk',
                       style: TextStyle(
-                        fontSize: 13,
+                        fontSize: 18,
                         fontWeight: FontWeight.w700,
-                        letterSpacing: 2,
+                        letterSpacing: -.5,
                       ),
                     ),
                   ],
                 ),
                 SizedBox(height: active == null ? 27 : 14),
                 Text(
-                  now.hour < 12
+                  active != null
+                      ? '${walkTypeLabel(active.walkType)} прогулка'
+                      : now.hour < 12
                       ? 'Доброе утро'
                       : now.hour < 18
                       ? 'Добрый день'
@@ -86,11 +94,17 @@ class HomePage extends ConsumerWidget {
                 const SizedBox(height: 6),
                 Text(
                   DateFormat('EEEE, d MMMM', 'ru').format(now),
-                  style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  ),
+                  style:
+                      (active == null
+                              ? Theme.of(context).textTheme.bodyLarge
+                              : Theme.of(context).textTheme.bodySmall)
+                          ?.copyWith(
+                            color: Theme.of(context)
+                                .colorScheme
+                                .onSurfaceVariant,
+                          ),
                 ),
-                SizedBox(height: active == null ? 25 : 16),
+                SizedBox(height: active == null ? 25 : 8),
                 if (active != null)
                   _ActiveCard(active)
                 else if (draft != null)
@@ -267,94 +281,130 @@ class HomePage extends ConsumerWidget {
 class _ActiveCard extends ConsumerWidget {
   const _ActiveCard(this.walk);
   final WalkEntry walk;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final now = ref.watch(clockProvider);
-    final reading = now.asData?.value;
+    final reading = ref.watch(clockProvider).asData?.value;
     final timer = reading == null ? null : measureWalk(walk, reading);
     final place = (ref.watch(placesProvider).asData?.value ?? [])
         .where((p) => p.id == walk.placeId)
         .firstOrNull;
-    return Panel(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton.icon(
+            onPressed: () => context.push('/places'),
+            icon: PlaceIcon(
+              iconKey: place?.iconKey ?? 'pin',
+              colorArgb: place?.colorArgb ?? 0xFFA8D890,
+              size: 20,
+            ),
+            label: Text(
+              walk.placeName,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+        ),
+        const SizedBox(height: 10),
+        Panel(
+          padding: const EdgeInsets.fromLTRB(18, 18, 18, 18),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              PlaceIcon(
-                iconKey: place?.iconKey ?? 'paw',
-                colorArgb: place?.colorArgb ?? 0xFF718C79,
-                animate: true,
-                size: 26,
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Сейчас гуляем',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ),
+                  Text(
+                    'с ${DateFormat('HH:mm').format(walk.localStart)}',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ],
               ),
-              const SizedBox(width: 8),
-              Text(
-                'Сейчас гуляем',
-                style: Theme.of(context).textTheme.titleMedium,
+              if (timer != null)
+                WalkProgress(goal: WalkGoal.forWalk(walk, timer.elapsedMs))
+              else
+                const Padding(
+                  padding: EdgeInsets.all(48),
+                  child: Center(child: CircularProgressIndicator()),
+                ),
+              if (timer != null && qualityLabel(timer.quality).isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: Text(
+                    qualityLabel(timer.quality),
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ),
+              if (ref.read(repositoryProvider).platformWarning != null)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: Text(
+                    ref.read(repositoryProvider).platformWarning!,
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ),
+              const Divider(),
+              const SizedBox(height: 16),
+              _ActiveMetrics(walk: walk, reading: reading),
+              if (walk.recordRoute) ...[
+                const SizedBox(height: 10),
+                _RouteStatus(walk: walk, reading: reading),
+              ],
+              const SizedBox(height: 18),
+              Row(
+                children: [
+                  Expanded(
+                    child: PressScale(
+                      child: FilledButton.icon(
+                        onPressed: () => finishWalk(context, ref),
+                        icon: const Icon(Icons.stop_rounded, size: 18),
+                        label: const Text('Завершить прогулку'),
+                        style: FilledButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(horizontal: 10),
+                          textStyle: const TextStyle(
+                            fontFamily: 'Inter',
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  IconButton.filledTonal(
+                    tooltip: 'Приостановить прогулку',
+                    onPressed: () async {
+                      try {
+                        await ref.read(repositoryProvider).stop();
+                      } catch (error) {
+                        if (context.mounted) {
+                          showMessage(context, readableError(error));
+                        }
+                      }
+                    },
+                    icon: const Icon(Icons.pause_rounded),
+                    style: IconButton.styleFrom(
+                      minimumSize: const Size(50, 54),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ],
           ),
-          if (ref.read(repositoryProvider).platformWarning != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 10),
-              child: Text(
-                ref.read(repositoryProvider).platformWarning!,
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-            ),
-          const SizedBox(height: 22),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
-            child: Text(
-              timer == null ? '··:··:··' : timerText(timer.elapsedMs),
-              style: TextStyle(
-                fontSize: 56,
-                fontWeight: FontWeight.w400,
-                letterSpacing: -2,
-                fontFeatures: const [FontFeature.tabularFigures()],
-                color: Theme.of(context).colorScheme.onSurface,
-              ),
-            ),
-          ),
-          const SizedBox(height: 9),
-          Text(
-            '${walk.placeName} · с ${DateFormat('HH:mm').format(walk.localStart)}',
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
-            ),
-          ),
-          if (timer != null && qualityLabel(timer.quality).isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.only(top: 12),
-              child: Text(
-                qualityLabel(timer.quality),
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-            ),
-          const SizedBox(height: 24),
-          _StepsTile(walk: walk, reading: reading),
-          if (walk.recordRoute) ...[
-            const SizedBox(height: 10),
-            _RouteStatus(walk: walk, reading: reading),
-          ],
-          const SizedBox(height: 20),
-          if (timer != null) ...[
-            WalkProgress(goal: WalkGoal.forWalk(walk, timer.elapsedMs)),
-            const SizedBox(height: 24),
-          ],
-          SizedBox(
-            width: double.infinity,
-            child: PressScale(
-              child: FilledButton.icon(
-                onPressed: () => finishWalk(context, ref),
-                icon: const Icon(Icons.stop_rounded),
-                label: const Text('Завершить прогулку'),
-              ),
-            ),
-          ),
-        ],
-      ),
+        ),
+        if (walk.recordRoute) RouteCard(walk: walk),
+      ],
     );
   }
 }
@@ -412,93 +462,80 @@ class _RouteStatus extends ConsumerWidget {
   }
 }
 
-class _StepsTile extends ConsumerWidget {
-  const _StepsTile({required this.walk, required this.reading});
+class _ActiveMetrics extends ConsumerWidget {
+  const _ActiveMetrics({required this.walk, required this.reading});
   final WalkEntry walk;
   final ClockReading? reading;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final steps = reading == null ? walk.steps : measuredSteps(walk, reading!);
     final partial = reading == null
         ? walk.stepsPartial
         : measuredStepsPartial(walk, reading!);
-    final status = reading?.stepStatus ?? 'unknown';
-    final color = Theme.of(context).colorScheme.primary;
-    return AnimatedContainer(
-      duration: Duration(
-        milliseconds: MediaQuery.disableAnimationsOf(context) ? 0 : 350,
-      ),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: .08),
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Row(
-        children: [
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: color.withValues(alpha: .12),
-              borderRadius: BorderRadius.circular(15),
+    final route = walk.recordRoute
+        ? ref.watch(liveWalkRouteProvider(walk.id)).asData?.value
+        : null;
+    final metrics = route?.metrics;
+    final distance = metrics == null || metrics.meters == 0
+        ? '—'
+        : metrics.meters < 1000
+        ? '${metrics.meters.round()} м'
+        : '${NumberFormat('0.0', 'ru').format(metrics.meters / 1000)} км';
+    final pace = metrics != null && metrics.meters > 0
+        ? (metrics.milliseconds / metrics.meters).round()
+        : null;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: Metric(
+                partial ? 'Шаги · частично' : 'Шаги',
+                steps == null
+                    ? '—'
+                    : NumberFormat.decimalPattern('ru').format(steps),
+              ),
             ),
-            child: MotionIcon(
-              icon: Icons.directions_walk_rounded,
-              identity: steps,
-              color: color,
+            const SizedBox(width: 10),
+            Expanded(child: Metric('Расстояние', distance)),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Metric(
+                'Мин/км',
+                pace == null
+                    ? '—'
+                    : '${pace ~/ 60}:${(pace % 60).toString().padLeft(2, '0')}',
+              ),
             ),
+          ],
+        ),
+        if (reading?.stepStatus == 'no_sensor')
+          const Padding(
+            padding: EdgeInsets.only(top: 8),
+            child: Text('Нет датчика шагов', style: TextStyle(fontSize: 11)),
           ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                AnimatedSwitcher(
-                  duration: Duration(
-                    milliseconds: MediaQuery.disableAnimationsOf(context)
-                        ? 0
-                        : 250,
-                  ),
-                  child: Text(
-                    steps == null
-                        ? '—'
-                        : NumberFormat.decimalPattern('ru').format(steps),
-                    key: ValueKey(steps),
-                    style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                    ),
-                  ),
-                ),
-                Text(
-                  partial ? 'Шаги · частично' : 'Шаги за прогулку',
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
-                if (status == 'no_sensor')
-                  const Text(
-                    'Нет датчика шагов',
-                    style: TextStyle(fontSize: 11),
-                  ),
-              ],
-            ),
-          ),
-          if (status != 'enabled' && status != 'no_sensor')
-            TextButton(
-              onPressed: () async {
-                try {
-                  final result = await ref.read(bridgeProvider).enableSteps();
-                  if (context.mounted && result != 'enabled') {
-                    showMessage(
-                      context,
-                      result == 'no_sensor' ? 'На телефоне нет датчика шагов' : 'Разрешите распознавание физической активности в настройках Android',
-                    );
-                  }
-                } catch (e) {
-                  if (context.mounted) showMessage(context, readableError(e));
+        if (reading?.stepStatus == 'permission')
+          TextButton.icon(
+            onPressed: () async {
+              try {
+                final result = await ref.read(bridgeProvider).enableSteps();
+                if (context.mounted && result != 'enabled') {
+                  showMessage(
+                    context,
+                    'Разрешите распознавание физической активности в настройках Android',
+                  );
                 }
-              },
-              child: const Text('Включить'),
-            ),
-        ],
-      ),
+              } catch (error) {
+                if (context.mounted) showMessage(context, readableError(error));
+              }
+            },
+            icon: const Icon(Icons.directions_walk_outlined, size: 16),
+            label: const Text('Включить шаги'),
+          ),
+      ],
     );
   }
 }
